@@ -1,0 +1,28 @@
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}_test"
+version="${mod_version}"
+displayName="Psychic Test Mod"
+description="Development datapack fixtures for Psychic."
+
+[[dependencies.${mod_id}_test]]
+modId="${mod_id}"
+type="required"
+versionRange="[${mod_version}]"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}_test]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}_test]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},)"
+ordering="NONE"
+side="BOTH"

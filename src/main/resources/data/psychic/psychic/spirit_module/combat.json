@@ -1,0 +1,15 @@
+{
+  "tasks": [
+    "psychic:assist",
+    "psychic:defend"
+  ],
+  "abilities": [
+    "psychic:assist_strike",
+    "psychic:defend_strike",
+    "psychic:combat_storage"
+  ],
+  "task_mana": {
+    "psychic:assist": {"mana_per_second": 1, "minimum_mana": 5},
+    "psychic:defend": {"mana_per_second": 1, "minimum_mana": 5}
+  }
+}

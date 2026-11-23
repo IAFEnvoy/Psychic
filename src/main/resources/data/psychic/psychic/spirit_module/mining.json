@@ -1,0 +1,13 @@
+{
+  "tasks": [
+    "psychic:mine"
+  ],
+  "task_mana": {
+    "psychic:mine": {"mana_per_second": 1, "minimum_mana": 5}
+  },
+  "trigger_words": {
+    "psychic:mine": [
+      "mine_action"
+    ]
+  }
+}

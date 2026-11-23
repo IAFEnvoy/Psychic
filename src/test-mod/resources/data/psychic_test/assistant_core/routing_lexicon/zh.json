@@ -1,0 +1,11 @@
+{
+  "scope": "psychic:spirit_call",
+  "language": "zh",
+  "concepts": {
+    "smelt_action": ["熔试"],
+    "remaining_time": ["还余几刻"]
+  },
+  "weights": {
+    "remaining_time": 1.2
+  }
+}

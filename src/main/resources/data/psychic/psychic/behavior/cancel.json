@@ -1,0 +1,15 @@
+{
+  "type": "instant",
+  "target_types": [
+    "fixed"
+  ],
+  "commands": [
+    "cancel",
+    "取消",
+    "取消委托"
+  ],
+  "routing": {"operation": "psychic:cancel"},
+  "action": {
+    "type": "psychic:cancel"
+  }
+}

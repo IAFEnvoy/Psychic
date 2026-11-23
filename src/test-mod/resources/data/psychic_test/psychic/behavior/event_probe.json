@@ -1,0 +1,11 @@
+{
+  "type": "triggered",
+  "priority": 10,
+  "target_types": ["fixed"],
+  "trigger": "psychic_test:probe_event",
+  "action": {
+    "type": "psychic:script_task",
+    "callback": "psychic_test:event_probe"
+  },
+  "timeout_ticks": 2
+}

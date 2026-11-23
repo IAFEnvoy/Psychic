@@ -1,0 +1,27 @@
+{
+  "language": "zh_cn",
+  "items": {
+    "minecraft:raw_iron": ["粗铁", "原铁"],
+    "minecraft:raw_gold": ["粗金", "原金"],
+    "minecraft:raw_copper": ["粗铜", "原铜"],
+    "minecraft:iron_ore": ["铁矿", "铁矿石"],
+    "minecraft:gold_ore": ["金矿", "金矿石"],
+    "minecraft:copper_ore": ["铜矿", "铜矿石"],
+    "minecraft:iron_ingot": ["铁锭"],
+    "minecraft:gold_ingot": ["金锭"],
+    "minecraft:copper_ingot": ["铜锭"],
+    "minecraft:coal": ["煤炭", "煤"],
+    "minecraft:redstone": ["红石", "红石粉"],
+    "minecraft:stick": ["木棍"],
+    "minecraft:sand": ["沙子", "沙"],
+    "minecraft:glass": ["玻璃"]
+  },
+  "blocks": {
+    "minecraft:barrel": ["木桶", "桶"],
+    "minecraft:chest": ["箱子", "箱"]
+  },
+  "units": {"个": 1, "块": 1, "份": 1, "组": 64},
+  "quantities": {"半组": 32},
+  "digits": {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9},
+  "ten": "十"
+}

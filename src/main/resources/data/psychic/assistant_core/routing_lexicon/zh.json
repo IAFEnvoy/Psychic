@@ -1,0 +1,20 @@
+{
+  "scope": "psychic:spirit_call",
+  "language": "zh",
+  "concepts": {
+    "status_action": ["状态", "进度", "现在怎么样"],
+    "fetch_action": ["取", "拿", "取材料", "拿来", "取来", "要"],
+    "smelt_action": ["烧", "熔炼", "烧炼", "冶炼"],
+    "back_action": ["回背"],
+    "free_action": ["自由飞行", "自由活动"],
+    "collect_action": ["拾取", "捡东西"],
+    "mine_action": ["采掘", "挖这块"],
+    "unwatch_smelt_action": ["停止自动烧炼", "取消自动烧炼"],
+    "cancel_action": ["取消", "取消委托"],
+    "ignore": ["请问", "麻烦问一下", "一下"],
+    "remaining_time": ["还要多久", "还得等多久", "还要多长时间"],
+    "current_activity": ["现在在做什么", "现在忙什么"],
+    "hover": ["飘着", "悬浮", "悬停"],
+    "beside_me": ["在我身边", "在我旁边", "在我身侧"]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "tasks": [
+    "psychic:smelt",
+    "psychic:smelt_all",
+    "psychic:watch_smelt",
+    "psychic:unwatch_smelt",
+    "psychic:smelt_when_available",
+    "psychic:cancel"
+  ],
+  "task_mana": {
+    "psychic:smelt": {"minimum_mana": 5, "transfer_mana": 1},
+    "psychic:smelt_all": {"minimum_mana": 5, "transfer_mana": 1},
+    "psychic:smelt_when_available": {"minimum_mana": 5, "transfer_mana": 1}
+  },
+  "trigger_words": {
+    "psychic:smelt": [
+      "smelt_action"
+    ],
+    "psychic:unwatch_smelt": [
+      "unwatch_smelt_action"
+    ],
+    "psychic:cancel": [
+      "cancel_action"
+    ]
+  }
+}

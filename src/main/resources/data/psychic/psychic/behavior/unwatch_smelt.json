@@ -1,0 +1,8 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["停止自动烧炼", "取消自动烧炼", "unwatch smelt"],
+  "tool_description": "Remove the furnace's recurring smelting rule. The current batch can finish and return its result.",
+  "routing": {"operation": "psychic:unwatch_smelt"},
+  "action": {"type": "psychic:unwatch_smelt"}
+}

@@ -1,0 +1,28 @@
+{
+  "type": "active",
+  "target_types": [
+    "carried"
+  ],
+  "commands": [
+    "collect",
+    "拾取",
+    "捡东西"
+  ],
+  "examples": {
+    "zh": [
+      "捡一下附近的掉落物"
+    ],
+    "en": [
+      "pick up nearby items"
+    ]
+  },
+  "routing": {"operation": "psychic:collect"},
+  "growth": {"experience_per_result": 0.125},
+  "action": {
+    "type": "psychic:collect"
+  },
+  "priority": 10,
+  "requires": [
+    "psychic:flight"
+  ]
+}

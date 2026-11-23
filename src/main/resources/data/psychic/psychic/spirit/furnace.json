@@ -1,0 +1,13 @@
+{
+  "block_entity_tag": "psychic:furnace",
+  "address_aliases": [
+    "熔炉",
+    "furnace"
+  ],
+  "condition": {
+    "type": "psychic:progress",
+    "minimum": 1
+  },
+  "progress_event": "psychic:smelt",
+  "material_search_range": 8
+}

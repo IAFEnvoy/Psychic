@@ -1,0 +1,7 @@
+{
+  "entity_type": "psychic:spirit",
+  "item_tag": "psychic:axe",
+  "modules": [
+    "#psychic:carried"
+  ]
+}

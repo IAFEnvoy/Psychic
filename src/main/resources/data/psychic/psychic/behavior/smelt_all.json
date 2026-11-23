@@ -1,0 +1,30 @@
+{
+  "type": "active",
+  "target_types": ["fixed"],
+  "commands": ["smelt all", "全烧", "全部烧炼"],
+  "arguments": true,
+  "routing": {
+    "operation": "psychic:smelt",
+    "fields": {
+      "item": {
+        "required": true
+      },
+      "extent": {
+        "required": true,
+        "value": "all"
+      },
+      "source": {
+        "value": "nearby"
+      },
+      "destination": {
+        "value": "source"
+      }
+    },
+    "arguments": [
+      "$item"
+    ]
+  },
+  "tool_description": "Smelt all of one raw ingredient found in nearby containers and return each batch of output to its original source. Repeats until no matching input remains. Pass one namespaced input item ID as arguments, without a quantity. For a request to turn all nearby iron into ingots and put it back (把铁全烧了然后放回去), use minecraft:raw_iron.",
+  "growth": {"experience_per_result": 0.125},
+  "action": {"type": "psychic:smelt_all"}
+}

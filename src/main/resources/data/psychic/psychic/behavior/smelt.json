@@ -1,0 +1,37 @@
+{
+  "type": "active",
+  "target_types": [
+    "fixed"
+  ],
+  "commands": [
+    "smelt",
+    "烧",
+    "熔炼",
+    "冶炼"
+  ],
+  "arguments": true,
+  "routing": {
+    "operation": "psychic:smelt",
+    "fields": {
+      "item": {
+        "required": true
+      },
+      "count": {
+        "default": "1"
+      },
+      "destination": {
+        "value": "furnace"
+      }
+    },
+    "arguments": [
+      "$count",
+      "$item"
+    ]
+  },
+  "tool_description": "Smelt one finite batch and leave the output in the furnace. Pass a count from 1 to 64 followed by the namespaced item ID. For a requested product pass its ID, e.g. 8 minecraft:iron_ingot. For a specified raw input pass its ID, e.g. 8 minecraft:raw_iron. Use only for a finite order without a request to return output to containers.",
+  "growth": {"experience_per_result": 0.125},
+  "action": {
+    "type": "psychic:smelt"
+  },
+  "priority": 10
+}

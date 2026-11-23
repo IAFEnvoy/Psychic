@@ -1,0 +1,20 @@
+{
+  "scope": "psychic:spirit_call",
+  "language": "en",
+  "concepts": {
+    "status_action": ["status", "progress", "how long will it take", "what are you doing"],
+    "fetch_action": ["fetch", "get", "bring", "bring me"],
+    "smelt_action": ["smelt"],
+    "back_action": ["back"],
+    "free_action": ["fly"],
+    "collect_action": ["collect"],
+    "mine_action": ["mine"],
+    "unwatch_smelt_action": ["unwatch smelt"],
+    "cancel_action": ["cancel"],
+    "ignore": ["please", "please tell me", "the"],
+    "remaining_time": ["how much longer", "how long until completion", "time remaining"],
+    "current_progress": ["current progress", "progress so far"],
+    "hover": ["hover", "float"],
+    "beside_me": ["beside me", "at my side", "by my side"]
+  }
+}

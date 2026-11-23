@@ -1,0 +1,8 @@
+{
+  "entity_type": "psychic:spirit",
+  "item_tag": "psychic:pickaxe",
+  "modules": [
+    "#psychic:carried",
+    "psychic:mining"
+  ]
+}

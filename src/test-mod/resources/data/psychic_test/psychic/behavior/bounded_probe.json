@@ -1,0 +1,10 @@
+{
+  "type": "active",
+  "target_types": ["fixed"],
+  "commands": ["bounded"],
+  "action": {
+    "type": "psychic:script_task",
+    "callback": "psychic_test:bounded"
+  },
+  "timeout_ticks": 4
+}

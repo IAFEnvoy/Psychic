@@ -1,0 +1,11 @@
+{
+  "type": "active",
+  "priority": 0,
+  "target_types": ["fixed"],
+  "commands": ["probe"],
+  "action": {
+    "type": "psychic:script_task",
+    "callback": "psychic_test:probe"
+  },
+  "timeout_ticks": 20
+}

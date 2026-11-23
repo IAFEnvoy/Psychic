@@ -1,0 +1,16 @@
+{
+  "type": "triggered",
+  "priority": 0,
+  "target_types": [
+    "carried"
+  ],
+  "requires": [
+    "psychic:flight"
+  ],
+  "action": {
+    "type": "psychic:assist",
+    "ability": "psychic:defend_strike"
+  },
+  "trigger": "psychic:hurt",
+  "cooldown_ticks": 30
+}

@@ -1,0 +1,4 @@
+{
+  "block_entity_type": "#psychic_test:script_furnace",
+  "modules": ["psychic:status", "psychic_test:script_tasks"]
+}

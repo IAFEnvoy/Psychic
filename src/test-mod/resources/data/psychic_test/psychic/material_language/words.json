@@ -1,0 +1,12 @@
+{
+  "items": {
+    "minecraft:raw_iron": ["ore", "shared ore"],
+    "minecraft:raw_copper": ["shared ore"]
+  },
+  "blocks": {
+    "minecraft:barrel": ["test tub"]
+  },
+  "units": {
+    "crate": 2
+  }
+}

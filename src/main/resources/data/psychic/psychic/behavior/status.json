@@ -1,0 +1,29 @@
+{
+  "type": "instant",
+  "target_types": [
+    "carried",
+    "fixed"
+  ],
+  "commands": [
+    "status",
+    "状态",
+    "进度"
+  ],
+  "examples": {
+    "zh": [
+      "还要多久",
+      "现在在做什么",
+      "炉子还要烧多久"
+    ],
+    "en": [
+      "how much longer",
+      "current progress"
+    ]
+  },
+  "routing": {
+    "operation": "psychic:status"
+  },
+  "action": {
+    "type": "psychic:status"
+  }
+}

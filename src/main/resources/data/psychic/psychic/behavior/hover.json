@@ -1,0 +1,25 @@
+{
+  "type": "instant",
+  "target_types": [
+    "carried"
+  ],
+  "commands": [
+    "hover",
+    "悬停"
+  ],
+  "examples": {
+    "zh": [
+      "在我身边飘着吧",
+      "在我旁边悬浮"
+    ],
+    "en": [
+      "hover beside me",
+      "float at my side"
+    ]
+  },
+  "routing": {"operation": "psychic:hover"},
+  "action": {
+    "type": "psychic:pose",
+    "pose": "hover"
+  }
+}

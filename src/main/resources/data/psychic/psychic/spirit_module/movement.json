@@ -1,0 +1,18 @@
+{
+  "tasks": [
+    "psychic:back",
+    "psychic:hover",
+    "psychic:free"
+  ],
+  "trigger_words": {
+    "psychic:back": [
+      "back_action"
+    ],
+    "psychic:hover": [
+      "hover"
+    ],
+    "psychic:free": [
+      "free_action"
+    ]
+  }
+}

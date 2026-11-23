@@ -1,0 +1,12 @@
+{
+  "tasks": [
+    "psychic_test:script_probe",
+    "psychic_test:bounded_probe",
+    "psychic_test:event_probe"
+  ],
+  "task_mana": {
+    "psychic_test:script_probe": {"mana_per_second": 2, "minimum_mana": 4},
+    "psychic_test:bounded_probe": {"mana_per_second": 4, "minimum_mana": 8},
+    "psychic_test:event_probe": {"mana_per_second": 1}
+  }
+}

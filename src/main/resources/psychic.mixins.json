@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "package": "com.iafenvoy.psychic.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "AbstractFurnaceMixin",
+    "BlockDropsMixin",
+    "BlockEntityPlacementMixin",
+    "SpiritBlockGrowthMixin",
+    "FurnaceAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

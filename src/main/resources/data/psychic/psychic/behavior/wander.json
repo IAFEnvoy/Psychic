@@ -1,0 +1,13 @@
+{
+  "type": "passive",
+  "priority": 30,
+  "target_types": [
+    "carried"
+  ],
+  "requires": [
+    "psychic:flight"
+  ],
+  "action": {
+    "type": "psychic:wander"
+  }
+}

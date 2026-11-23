@@ -1,0 +1,15 @@
+{
+  "type": "instant",
+  "target_types": [
+    "carried"
+  ],
+  "commands": [
+    "back",
+    "回背"
+  ],
+  "routing": {"operation": "psychic:back"},
+  "action": {
+    "type": "psychic:pose",
+    "pose": "back"
+  }
+}

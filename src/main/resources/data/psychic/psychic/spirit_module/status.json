@@ -1,0 +1,13 @@
+{
+  "tasks": [
+    "psychic:status"
+  ],
+  "trigger_words": {
+    "psychic:status": [
+      "status_action",
+      "remaining_time",
+      "current_activity",
+      "current_progress"
+    ]
+  }
+}

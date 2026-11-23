@@ -1,0 +1,42 @@
+{
+  "align_attack": true,
+  "back": {
+    "offset": [
+      0,
+      0.34,
+      0.23
+    ],
+    "rotation": [
+      0,
+      180,
+      9
+    ],
+    "scale": 0.78
+  },
+  "hover": {
+    "offset": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      180,
+      135
+    ],
+    "scale": 0.76
+  },
+  "free": {
+    "offset": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      180,
+      135
+    ],
+    "scale": 0.76
+  }
+}

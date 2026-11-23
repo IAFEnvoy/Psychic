@@ -1,0 +1,24 @@
+{
+  "type": "instant",
+  "target_types": [
+    "carried"
+  ],
+  "commands": [
+    "fly",
+    "自由活动",
+    "自由飞行"
+  ],
+  "examples": {
+    "zh": [
+      "在附近飞一会儿"
+    ],
+    "en": [
+      "fly around nearby"
+    ]
+  },
+  "routing": {"operation": "psychic:free"},
+  "action": {
+    "type": "psychic:pose",
+    "pose": "free"
+  }
+}

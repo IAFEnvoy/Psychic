@@ -1,0 +1,194 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.148'
+    id 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+def assistantCore = gradle.includedBuild('assistant-core')
+def assistantCoreMetadata = new Properties()
+def assistantCoreProperties = layout.projectDirectory.file(
+        assistantCore.projectDir.toPath().resolve('gradle.properties').toString())
+assistantCoreMetadata.load(new StringReader(providers.fileContents(assistantCoreProperties).asText.get()))
+def assistantCoreVersion = assistantCoreMetadata.getProperty('mod_version')
+
+sourceSets.main.resources {
+    srcDir('src/generated/resources')
+
+    exclude("src/generated/**/.cache")
+}
+
+def testModSourceSet = sourceSets.create('testMod') {
+    java.setSrcDirs(['src/test-mod/java'])
+    resources.setSrcDirs(['src/test-mod/resources'])
+}
+testModSourceSet.compileClasspath += sourceSets.main.output
+testModSourceSet.runtimeClasspath += sourceSets.main.output
+
+repositories {
+    maven { url = 'https://cursemaven.com' }
+    maven { url = 'https://maven.latvian.dev/releases' }
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+neoForge {
+    version = project.neo_version
+    addModdingDependenciesTo(testModSourceSet)
+
+    def mainMod = mods.create(mod_id) {
+        sourceSet(sourceSets.main)
+    }
+    def testMod = mods.create("${mod_id}_test") {
+        sourceSet(testModSourceSet)
+    }
+
+    runs {
+        client {
+            client()
+            loadedMods = [mainMod]
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        server {
+            server()
+            loadedMods = [mainMod]
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        testClient {
+            client()
+            sourceSet = testModSourceSet
+            loadedMods = [mainMod, testMod]
+            gameDirectory = file('run-test-client')
+        }
+
+        testServer {
+            server()
+            sourceSet = testModSourceSet
+            loadedMods = [mainMod, testMod]
+            gameDirectory = file('run-test-server')
+            programArgument '--nogui'
+        }
+
+        gameTestServer {
+            type = "gameTestServer"
+            sourceSet = testModSourceSet
+            loadedMods = [mainMod, testMod]
+            gameDirectory = file('run-game-tests')
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id},${mod_id}_test"
+        }
+
+        data {
+            clientData()
+            loadedMods = [mainMod]
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+    testModImplementation.extendsFrom implementation
+    testModCompileOnly.extendsFrom compileOnly
+    testModRuntimeOnly.extendsFrom runtimeOnly, localRuntime
+}
+
+dependencies {
+    implementation "curse.maven:saturn-lib-1767455:${saturn_file_id}"
+    implementation jarJar("com.iafenvoy.assistant:assistant-core:" + assistantCoreVersion)
+    compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
+
+    implementation "curse.maven:jade-324717:8651070"
+}
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            assistant_core_version : assistantCoreVersion,
+            saturn_version         : saturn_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+def testModMetadata = [
+        mod_version            : mod_version,
+        mod_license            : mod_license,
+        mod_id                 : mod_id,
+        minecraft_version_range: minecraft_version_range,
+        neo_version            : neo_version,
+]
+tasks.named(testModSourceSet.processResourcesTaskName, ProcessResources) {
+    inputs.properties testModMetadata
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand testModMetadata
+    }
+}
+
+tasks.register('testModJar', Jar) {
+    description = 'Builds the standalone Psychic test mod.'
+    group = 'build'
+    archiveClassifier = 'test-mod'
+    from testModSourceSet.output
+}
+
+tasks.named('check') {
+    dependsOn testModSourceSet.classesTaskName
+}
+
+tasks.named('runTestServer', JavaExec) {
+    standardInput = System.in
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8' 
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}

@@ -1,0 +1,1 @@
+com.iafenvoy.psychic.compat.kubejs.PsychicKubeJSPlugin psychic

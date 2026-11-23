@@ -1,0 +1,10 @@
+{
+  "max_level": 10,
+  "base_mana": 100,
+  "mana_per_level": 10,
+  "recovery_per_second": 0.5,
+  "recovery_per_level": 0.05,
+  "chat_cost": 20,
+  "base_experience": 80,
+  "experience_step": 40
+}

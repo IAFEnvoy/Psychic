@@ -1,0 +1,4 @@
+{
+  "entity_type": "psychic:spirit",
+  "modules": ["psychic:idle"]
+}

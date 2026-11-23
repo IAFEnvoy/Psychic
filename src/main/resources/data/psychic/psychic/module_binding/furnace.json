@@ -1,0 +1,7 @@
+{
+  "block_entity_type": "#psychic:furnace",
+  "modules": [
+    "psychic:status",
+    "psychic:smelting"
+  ]
+}

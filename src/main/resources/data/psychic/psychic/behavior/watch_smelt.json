@@ -1,0 +1,36 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["自动烧炼", "watch smelt"],
+  "arguments": true,
+  "routing": {
+    "operation": "psychic:smelt",
+    "fields": {
+      "condition": {
+        "required": true,
+        "value": "contains"
+      },
+      "container": {
+        "required": true
+      },
+      "item": {
+        "required": true
+      },
+      "extent": {
+        "value": "all"
+      },
+      "destination": {
+        "value": "source"
+      },
+      "pronoun": {
+        "value": "it"
+      }
+    },
+    "arguments": [
+      "$container",
+      "$item"
+    ]
+  },
+  "tool_description": "Install or replace an ongoing rule to smelt a specific ingredient whenever it appears in a nearby container of the specified block type, then return the products to that container. Pass the namespaced container block ID and the namespaced ingredient item ID separated by a space, e.g. minecraft:barrel minecraft:raw_iron. Use for conditional or recurring requests such as 木桶里面有粗铁就帮我烧一下.",
+  "action": {"type": "psychic:watch_smelt"}
+}

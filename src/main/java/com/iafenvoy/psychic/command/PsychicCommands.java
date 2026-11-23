@@ -1,0 +1,239 @@
+package com.iafenvoy.psychic.command;
+
+import com.iafenvoy.assistant.text.TextAnnotations;
+import com.iafenvoy.psychic.Psychic;
+import com.iafenvoy.psychic.api.SpiritAction;
+import com.iafenvoy.psychic.api.SpiritTarget;
+import com.iafenvoy.psychic.data.SpiritNames;
+import com.iafenvoy.psychic.data.SpiritState;
+import com.iafenvoy.psychic.registry.PsychicRegistries;
+import com.iafenvoy.psychic.spirit.MaterialWords;
+import com.iafenvoy.psychic.spirit.SpiritService;
+import com.iafenvoy.psychic.spirit.SpiritTaskRouter;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.PlainTextContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.*;
+
+public final class PsychicCommands {
+    private PsychicCommands() {
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("psychic")
+                .executes(context -> list(context.getSource().getPlayerOrException()))
+                .then(Commands.literal("list").executes(context -> list(context.getSource().getPlayerOrException())))
+                .then(Commands.literal("awaken").executes(context -> awaken(context.getSource().getPlayerOrException(), false))
+                        .then(Commands.literal("block").executes(context -> awaken(context.getSource().getPlayerOrException(), true))))
+                .then(Commands.literal("select").then(Commands.argument("name", StringArgumentType.greedyString())
+                        .executes(context -> select(context.getSource().getPlayerOrException(), StringArgumentType.getString(context, "name")))))
+                .then(nameCommand("name", false, NameEdit.PRIMARY))
+                .then(aliasCommands(false))
+                .then(Commands.literal("block")
+                        .then(nameCommand("name", true, NameEdit.PRIMARY))
+                        .then(aliasCommands(true)))
+                .then(Commands.literal("assist")
+                        .then(Commands.literal("on").executes(context -> assist(context.getSource().getPlayerOrException(), true)))
+                        .then(Commands.literal("off").executes(context -> assist(context.getSource().getPlayerOrException(), false)))));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> aliasCommands(boolean block) {
+        return Commands.literal("alias")
+                .then(nameCommand("add", block, NameEdit.ADD_ALIAS))
+                .then(nameCommand("remove", block, NameEdit.REMOVE_ALIAS));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> nameCommand(String literal, boolean block, NameEdit edit) {
+        return Commands.literal(literal).then(Commands.argument("name", StringArgumentType.greedyString())
+                .executes(context -> editName(context.getSource().getPlayerOrException(),
+                        StringArgumentType.getString(context, "name"), block, edit)));
+    }
+
+    public static void chat(ServerPlayer player, String input, TextAnnotations annotations) {
+        String text = input.substring(1).strip();
+        if (text.isBlank() || !player.isAlive() || player.isSpectator()) return;
+        int start = input.indexOf(text, 1);
+        TextAnnotations mentions = annotations.slice(start, start + text.length());
+        List<SpiritTarget> available = SpiritService.nearby(player);
+        String lower = text.toLowerCase(Locale.ROOT);
+        for (String prefix : List.of("这台 ", "this ")) {
+            if (!lower.startsWith(prefix)) continue;
+            SpiritService.lookedAt(player).filter(available::contains).ifPresentOrElse(
+                    target -> route(player, List.of(target), text, prefix.length(), mentions),
+                    () -> player.sendSystemMessage(Component.translatable("psychic.reply.no_target")));
+            return;
+        }
+        for (String prefix : List.of("全队 ", "team ")) {
+            if (!lower.startsWith(prefix)) continue;
+            String command = lower.substring(prefix.length()).strip();
+            if (command.equals("回背") || command.equals("back")) {
+                List<SpiritTarget.Carried> team = SpiritService.carried(player);
+                if (team.isEmpty()) player.sendSystemMessage(Component.translatable("psychic.reply.no_target"));
+                team.forEach(target -> SpiritService.reply(player, target,
+                        SpiritService.execute(player, target, Psychic.id("back"), "", Optional.empty())));
+            } else {
+                player.sendSystemMessage(Component.translatable("psychic.reply.team"));
+            }
+            return;
+        }
+
+        int longest = 0;
+        List<SpiritTarget> matches = new ArrayList<>();
+        for (SpiritTarget target : available) {
+            Component name = SpiritService.objectName(target);
+            int length = Math.max(target.names().matchingPrefixLength(text), addressAliases(player, target).matchingPrefixLength(text));
+            if (name.getContents() instanceof PlainTextContents)
+                length = Math.max(length, SpiritNames.matchingPrefixLength(text, name.getString()));
+            length = Math.max(length, objectPrefixLength(text, mentions, target));
+            if (length == 0 || length < longest) continue;
+            if (length > longest) {
+                longest = length;
+                matches.clear();
+            }
+            matches.add(target);
+        }
+        if (!matches.isEmpty()) {
+            route(player, matches, text, longest, mentions);
+            return;
+        }
+        selected(player, available).ifPresentOrElse(target -> route(player, List.of(target), text, 0, mentions),
+                () -> player.sendSystemMessage(Component.translatable(available.isEmpty()
+                        ? "psychic.reply.no_target" : "psychic.reply.ambiguous")));
+    }
+
+    private static SpiritNames addressAliases(ServerPlayer player, SpiritTarget target) {
+        return SpiritService.definition(player.level(), target)
+                .map(entry -> entry.value().addressAliases()).orElse(SpiritNames.EMPTY);
+    }
+
+    private static int objectPrefixLength(String text, TextAnnotations mentions, SpiritTarget target) {
+        Identifier registry;
+        Identifier id;
+        if (target instanceof SpiritTarget.Carried(ItemStack stack)) {
+            registry = Registries.ITEM.identifier();
+            id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        } else {
+            registry = Registries.BLOCK.identifier();
+            id = BuiltInRegistries.BLOCK.getKey(((SpiritTarget.Fixed) target).blockEntity().getBlockState().getBlock());
+        }
+        int length = SpiritNames.matchingPrefixLength(text, id.toString());
+        for (TextAnnotations.Reference ref : mentions.references()) {
+            if (ref.span().start() == 0 && ref.span().end() < text.length() && Character.isWhitespace(text.charAt(ref.span().end()))
+                    && ref.candidates().stream().anyMatch(candidate -> candidate.registry().equals(registry) && candidate.id().equals(id)))
+                length = Math.max(length, ref.span().end());
+        }
+        return length;
+    }
+
+    private static void route(ServerPlayer player, List<? extends SpiritTarget> targets, String text, int start, TextAnnotations mentions) {
+        String action = text.substring(start).strip();
+        if (action.isEmpty()) return;
+        int offset = text.indexOf(action, start);
+        TextAnnotations annotations = mentions.slice(offset, offset + action.length());
+        SpiritTaskRouter.route(player, targets, action, MaterialWords.forPlayer(player, action, annotations), annotations);
+    }
+
+    public static Optional<SpiritTarget> selected(ServerPlayer player, List<SpiritTarget> targets) {
+        Optional<UUID> id = player.getData(PsychicRegistries.SELECTION);
+        Optional<SpiritTarget> selected = id.flatMap(value -> targets.stream().filter(target -> target.state().orElseThrow().id().equals(value)).findFirst());
+        return selected.isPresent() || targets.size() != 1 ? selected : Optional.of(targets.getFirst());
+    }
+
+    private static int list(ServerPlayer player) {
+        List<SpiritTarget> targets = SpiritService.nearby(player);
+        if (targets.isEmpty()) player.sendSystemMessage(Component.translatable("psychic.reply.no_target"));
+        for (int index = 0; index < targets.size(); index++) {
+            SpiritTarget target = targets.get(index);
+            Component detail = switch (target) {
+                case SpiritTarget.Carried carried ->
+                        Component.translatable("psychic.reply.pose." + carried.state().orElseThrow().pose().getSerializedName());
+                case SpiritTarget.Fixed fixed -> Component.literal(fixed.blockEntity().getBlockPos().toShortString());
+            };
+            player.sendSystemMessage(Component.translatable("psychic.command.entry", index + 1, SpiritService.name(target), detail));
+        }
+        return targets.size();
+    }
+
+    private static int select(ServerPlayer player, String value) {
+        List<SpiritTarget> targets = SpiritService.nearby(player);
+        List<SpiritTarget> matches;
+        try {
+            int index = Integer.parseInt(value) - 1;
+            matches = index >= 0 && index < targets.size() ? List.of(targets.get(index)) : List.of();
+        } catch (NumberFormatException ignored) {
+            matches = targets.stream().filter(target -> target.names().matches(value)).toList();
+            if (matches.isEmpty())
+                matches = targets.stream().filter(target -> addressAliases(player, target).matches(value)
+                        || SpiritService.objectName(target).getString().equalsIgnoreCase(value)).toList();
+        }
+        if (matches.size() != 1)
+            return tell(player, matches.isEmpty() ? "psychic.reply.no_target" : "psychic.reply.ambiguous");
+        SpiritTarget target = matches.getFirst();
+        player.setData(PsychicRegistries.SELECTION, Optional.of(target.state().orElseThrow().id()));
+        return tell(player, "psychic.reply.selected", SpiritService.name(target));
+    }
+
+    private static int awaken(ServerPlayer player, boolean block) {
+        SpiritTarget target = block ? SpiritService.lookedAt(player).orElse(null) : new SpiritTarget.Carried(player.getMainHandItem());
+        if (target == null) return tell(player, "psychic.reply.no_target");
+        SpiritAction.Result result = SpiritService.awaken(player, target);
+        player.sendSystemMessage(result.message());
+        return result.success() ? 1 : 0;
+    }
+
+    private static int editName(ServerPlayer player, String input, boolean block, NameEdit edit) {
+        String name = input.strip();
+        if (!SpiritNames.isValid(name)) return tell(player, "psychic.command.invalid_name");
+        SpiritTarget target = block
+                ? SpiritService.lookedAt(player).orElse(null)
+                : selected(player, SpiritService.nearby(player)).orElse(null);
+        if (target == null) return tell(player, "psychic.reply.no_target");
+        SpiritState state = target.state().orElse(null);
+        if (state == null || !state.awakened()) return tell(player, "psychic.reply.no_target");
+        if (!SpiritService.available(player, target, state))
+            return tell(player, "psychic.reply.access");
+        if (edit == NameEdit.PRIMARY) {
+            target.names(target.names().withPrimary(name));
+            return tell(player, "psychic.command.renamed", SpiritService.name(target));
+        }
+        SpiritNames names = target.names();
+        if (edit == NameEdit.ADD_ALIAS) {
+            if (names.primary().isEmpty()) return tell(player, "psychic.command.primary_required");
+            if (names.matches(name)) return tell(player, "psychic.command.name_exists", name);
+            target.names(names.withAlias(name));
+            return tell(player, "psychic.command.alias_added", name);
+        }
+        SpiritNames updated = names.withoutAlias(name);
+        if (updated.equals(names)) return tell(player, "psychic.command.alias_missing", name);
+        target.names(updated);
+        return tell(player, "psychic.command.alias_removed", name);
+    }
+
+    private static int assist(ServerPlayer player, boolean enabled) {
+        SpiritTarget target = selected(player, SpiritService.nearby(player)).orElse(null);
+        if (!(target instanceof SpiritTarget.Carried carried)) return tell(player, "psychic.reply.no_target");
+        target.state(target.state().orElseThrow().assisting(enabled));
+        if (!enabled) SpiritService.endAssist(player, carried);
+        return tell(player, enabled ? "psychic.command.assist_on" : "psychic.command.assist_off");
+    }
+
+    private static int tell(ServerPlayer player, String message, Object... arguments) {
+        player.sendSystemMessage(Component.translatable(message, arguments));
+        return 1;
+    }
+
+    private enum NameEdit {
+        PRIMARY, ADD_ALIAS, REMOVE_ALIAS
+    }
+
+}

@@ -1,0 +1,20 @@
+{
+  "type": "active",
+  "target_types": [
+    "carried"
+  ],
+  "commands": [
+    "mine",
+    "采掘",
+    "挖这块"
+  ],
+  "routing": {"operation": "psychic:mine"},
+  "growth": {"experience_per_result": 2},
+  "action": {
+    "type": "psychic:mine"
+  },
+  "priority": 10,
+  "requires": [
+    "psychic:flight"
+  ]
+}

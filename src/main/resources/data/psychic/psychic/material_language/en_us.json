@@ -1,0 +1,5 @@
+{
+  "language": "en_us",
+  "units": {"item": 1, "items": 1, "stack": 64, "stacks": 64, "stack of": 64, "stacks of": 64},
+  "quantities": {"a stack of": 64, "half a stack of": 32}
+}

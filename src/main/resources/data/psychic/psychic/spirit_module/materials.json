@@ -1,0 +1,18 @@
+{
+  "tasks": [
+    "psychic:collect",
+    "psychic:fetch"
+  ],
+  "task_mana": {
+    "psychic:collect": {"mana_per_second": 1, "minimum_mana": 5},
+    "psychic:fetch": {"mana_per_second": 1, "minimum_mana": 5}
+  },
+  "trigger_words": {
+    "psychic:collect": [
+      "collect_action"
+    ],
+    "psychic:fetch": [
+      "fetch_action"
+    ]
+  }
+}
