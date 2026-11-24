@@ -1,4 +1,4 @@
-package com.iafenvoy.psychic.compat.kubejs;
+package com.iafenvoy.psychic.compat;
 
 import com.iafenvoy.psychic.api.SpiritAction;
 import com.iafenvoy.psychic.api.SpiritContext;

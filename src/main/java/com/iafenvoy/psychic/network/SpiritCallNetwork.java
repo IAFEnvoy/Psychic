@@ -18,6 +18,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.player.ChatVisiblity;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -42,7 +43,7 @@ public final class SpiritCallNetwork {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("2").optional()
+        event.registrar("3").optional()
                 .playToClient(Words.TYPE, Words.CODEC)
                 .playToServer(Request.TYPE, Request.CODEC, (request, context) -> {
                     if (context.player() instanceof ServerPlayer player) accept(player, request);
@@ -71,11 +72,19 @@ public final class SpiritCallNetwork {
         Calls calls = CALLS.computeIfAbsent(player.connection, ignored -> new Calls());
         if (!calls.accept(request.id(), player.level().getServer().getTickCount())) return;
         if (!request.annotations().validFor(text)) return;
-        List<TextAnnotations.Reference> references = request.annotations().references().stream()
-                .map(ref -> new TextAnnotations.Reference(ref.span(), ref.candidates().stream().filter(SpiritCallNetwork::exists).toList()))
-                .filter(ref -> !ref.candidates().isEmpty()).toList();
-        List<TextAnnotations.Quantity> quantities = request.annotations().quantities().stream().filter(quantity -> quantity.value() <= 64).toList();
-        TextAnnotations annotations = new TextAnnotations(references, quantities);
+        TextAnnotations annotations = new TextAnnotations(request.annotations().values().stream()
+                .<TextAnnotations.Annotation>mapMulti((value, accepted) -> {
+                    switch (value) {
+                        case TextAnnotations.Reference reference -> {
+                            var candidates = reference.candidates().stream().filter(SpiritCallNetwork::exists).toList();
+                            if (!candidates.isEmpty()) accepted.accept(new TextAnnotations.Reference(reference.span(), candidates));
+                        }
+                        case TextAnnotations.Quantity quantity -> {
+                            if (quantity.value() <= 64) accepted.accept(quantity);
+                        }
+                        default -> accepted.accept(value);
+                    }
+                }).toList());
         player.resetLastActionTime();
         CommonHooks.getServerChatSubmittedDecorator().decorate(player, Component.literal(text));
         PsychicCommands.chat(player, text, annotations);
@@ -83,8 +92,14 @@ public final class SpiritCallNetwork {
 
     private static boolean exists(TextAnnotations.Candidate candidate) {
         if (candidate.registry().equals(Registries.ITEM.identifier()))
-            return BuiltInRegistries.ITEM.containsKey(candidate.id());
-        return candidate.registry().equals(Registries.BLOCK.identifier()) && BuiltInRegistries.BLOCK.containsKey(candidate.id());
+            return exists(BuiltInRegistries.ITEM, candidate);
+        return candidate.registry().equals(Registries.BLOCK.identifier()) && exists(BuiltInRegistries.BLOCK, candidate);
+    }
+
+    private static <T> boolean exists(Registry<T> registry, TextAnnotations.Candidate candidate) {
+        return candidate.tag()
+                ? registry.get(TagKey.create(registry.key(), candidate.id())).filter(set -> set.size() > 0).isPresent()
+                : registry.containsKey(candidate.id());
     }
 
     private static final class Calls {

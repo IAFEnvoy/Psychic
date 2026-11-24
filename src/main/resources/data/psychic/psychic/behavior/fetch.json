@@ -33,7 +33,7 @@
       "$item"
     ]
   },
-  "tool_description": "Fetch an item from nearby containers and deliver it to the player's inventory. Pass a count from 1 to 64 followed by a namespaced item ID, e.g. 4 minecraft:iron_ingot. If the player asks for one item, the count can be omitted.",
+  "tool_description": "Fetch items from nearby containers and deliver them to the player's inventory. Pass a count from 1 to 64 followed by an item ID or a #tag ID, e.g. 4 minecraft:iron_ingot or 8 #c:foods/raw_meat. A tag can supply a mix of matching items. For one item the count can be omitted.",
   "growth": {"experience_per_result": 0.125},
   "action": {
     "type": "psychic:fetch"

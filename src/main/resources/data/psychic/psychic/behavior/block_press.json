@@ -1,0 +1,7 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["press", "interact", "点按", "右键", "按一下"],
+  "tool_description": "Perform the block's default empty-hand interaction once. The player must be close enough to reach it.",
+  "action": {"type": "psychic:block_interaction", "mode": "press"}
+}

@@ -61,8 +61,8 @@ public final class PsychicRegistries {
             COMPONENTS.registerComponentType("block_spirit", builder -> builder.persistent(BlockSpiritData.CODEC));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<SpiritNames>> ITEM_SPIRIT_NAMES =
             COMPONENTS.registerComponentType("spirit_names", builder -> builder.persistent(SpiritNames.MAP_CODEC.codec()));
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<TaskCargo>> TASK_CARGO =
-            COMPONENTS.registerComponentType("task_cargo", builder -> builder.persistent(TaskCargo.CODEC));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<TaskCargo>>> TASK_CARGO =
+            COMPONENTS.registerComponentType("task_cargo", builder -> builder.persistent(TaskCargo.CONTENTS_CODEC));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ItemContainerContents>> ITEM_STORAGE =
             COMPONENTS.registerComponentType("storage", builder -> builder.persistent(SpiritStorage.CODEC));
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<SpiritState>> BLOCK_SPIRIT =
@@ -124,6 +124,7 @@ public final class PsychicRegistries {
         ACTIONS.register("follow", () -> BasicActions.Follow.CODEC);
         ACTIONS.register("wander", () -> BasicActions.Wander.CODEC);
         ACTIONS.register("cancel", () -> BasicActions.Cancel.CODEC);
+        ACTIONS.register("block_interaction", () -> BlockInteractionAction.CODEC);
         ACTIONS.register("script", () -> ScriptActions.Action.CODEC);
         ACTIONS.register("script_task", () -> ScriptActions.Scheduled.CODEC);
         CONDITIONS.register("progress", () -> BasicConditions.Progress.CODEC);
@@ -131,6 +132,7 @@ public final class PsychicRegistries {
         CONDITIONS.register("script", () -> ScriptActions.Condition.CODEC);
         ABILITY_TYPES.register("storage", () -> StorageAbility.CODEC);
         ABILITY_TYPES.register("strike", () -> StrikeAbility.CODEC);
+        ABILITY_TYPES.register("block_interaction", () -> BlockInteractionAbility.CODEC);
         TRIGGER_TYPES.register(SpiritStorage.LOOT_CAPTURED.getPath(), () -> MapCodec.unit(new BuiltinTrigger(SpiritStorage.LOOT_CAPTURED)));
         ACTIONS.register(bus);
         CONDITIONS.register(bus);

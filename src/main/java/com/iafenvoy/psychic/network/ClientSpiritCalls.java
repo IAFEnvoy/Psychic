@@ -24,6 +24,7 @@ import net.neoforged.neoforge.client.event.ClientChatEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientResourceLoadFinishedEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.jspecify.annotations.Nullable;
@@ -81,6 +82,11 @@ public final class ClientSpiritCalls {
     }
 
     @SubscribeEvent
+    public static void tagsUpdated(TagsUpdatedEvent.ClientPacketReceived event) {
+        preprocessing = null;
+    }
+
+    @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
         useConnection(null);
     }
@@ -101,6 +107,8 @@ public final class ClientSpiritCalls {
         List<TextAnnotator.Name> names = words.aliasNames();
         names.addAll(RegistryTextNames.collect(BuiltInRegistries.ITEM, language, item -> true, Item::getDescriptionId));
         names.addAll(RegistryTextNames.collect(BuiltInRegistries.BLOCK, language, block -> block instanceof EntityBlock, Block::getDescriptionId));
+        names.addAll(RegistryTextNames.collectTags(BuiltInRegistries.ITEM, language));
+        names.addAll(RegistryTextNames.collectTags(BuiltInRegistries.BLOCK, language));
         return preprocessing = new Preprocessing(language, words, new TextAnnotator(names));
     }
 

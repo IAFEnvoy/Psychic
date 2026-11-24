@@ -1,12 +1,16 @@
 package com.iafenvoy.psychic.client;
 
 import com.iafenvoy.psychic.Psychic;
+import com.iafenvoy.psychic.data.BlockSpiritData;
+import com.iafenvoy.psychic.data.SpiritNames;
 import com.iafenvoy.psychic.data.SpiritState;
 import com.iafenvoy.psychic.network.SpiritGrowthNetwork;
 import com.iafenvoy.psychic.registry.PsychicRegistries;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -59,9 +63,27 @@ public final class SpiritGrowthHud {
 
     @SubscribeEvent
     public static void tooltip(ItemTooltipEvent event) {
-        SpiritState spirit = event.getItemStack().get(PsychicRegistries.ITEM_SPIRIT);
+        ItemStack stack = event.getItemStack();
+        SpiritState spirit = stack.get(PsychicRegistries.ITEM_SPIRIT);
+        SpiritNames names = stack.getOrDefault(PsychicRegistries.ITEM_SPIRIT_NAMES, SpiritNames.EMPTY);
+        BlockSpiritData block = stack.get(PsychicRegistries.BLOCK_SPIRIT_ITEM);
+        if (block != null) {
+            spirit = block.state();
+            names = block.names();
+        }
         if (spirit == null || !spirit.awakened()) return;
-        state.entries().stream().filter(entry -> entry.id().equals(spirit.id())).findFirst()
-                .ifPresent(entry -> event.getToolTip().add(entry.details()));
+
+        Component label = names.primary()
+                .map(name -> Component.translatable("psychic.tooltip.awakened_named", Component.literal(name)))
+                .orElseGet(() -> Component.translatable("psychic.tooltip.awakened"))
+                .withStyle(ChatFormatting.AQUA);
+        List<Component> lines = event.getToolTip();
+        lines.add(Math.min(1, lines.size()), label);
+
+        for (SpiritGrowthNetwork.Entry entry : state.entries()) {
+            if (!entry.id().equals(spirit.id())) continue;
+            lines.add(entry.details());
+            break;
+        }
     }
 }

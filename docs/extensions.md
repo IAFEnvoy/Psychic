@@ -27,6 +27,16 @@
 
 功能模块在 `abilities` 中引用 `data/<namespace>/saturn/ability/<name>.json` 的 Ability ID。模块可以只提供 Ability。Java 可用 `SpiritModules.abilities(level, target)` 查询目标已绑定的能力。
 
+### 方块交互
+
+给方块实体的模块绑定一个 `psychic:block_interaction` 类型的 Ability，再按需加入 `psychic:block_press`、`psychic:block_hold` 和 `psychic:block_release` 三个 Task。点按调用方块的原生空手交互。长按按 `repeat_interval_ticks` 重复交互，打开界面后结束。主人要能触及方块，视线也要通畅。交互经过 NeoForge 右键事件和 `SpiritAccessEvent`。
+
+`max_hold_ticks` 省略或为 0 时只允许点按。长按上限可设为 1 到 600 Tick，省略指令时长时取 40 Tick 与上限中的较小值。可用 Saturn 的 `BlockAction` 配置 `on_press`、`on_hold`、`on_release`，公式可读取 `hold_ticks` 和 `elapsed_ticks`。自定义 `on_press` 后，持续阶段只有配置了 `on_hold` 才会重复触发动作。支持暂停的 Task 暂停时会松开，恢复时重新按下。
+
+内置示例为钟。潜行空手右键唤醒后，站在能正常敲钟的一侧，可发送 `!钟 点按`、`!钟 长按3秒` 或 `!钟 松开`。钟默认每秒敲一次，单次最多持续 10 秒。
+
+### 协击与护主
+
 协击和护主的 `psychic:assist` 动作通过必填的 `ability` 引用目标已绑定的 `psychic:strike` Ability。伤害 `damage` 支持 Saturn 数值公式，`condition` 检测飞行伙伴，`target_condition` 检测飞行伙伴和目标。成功命中后可以运行 `on_hit` 双实体动作，动作的 actor 为飞行伙伴。追击、返航和蓝耗按 Psychic Task 调度。
 
 ### 储物与击杀掉落
@@ -53,6 +63,8 @@
 
 在 `data/<namespace>/psychic/material_language/<name>.json` 新增材料词表。`language` 使用 Minecraft 语言代码，省略时对所有语言生效。内置中英文词表可作为回退。`items` 和 `blocks` 按注册表 ID 配置别名，`units` 配数量倍数，`quantities` 配固定数量。可用 `digits` 和 `ten` 定义中文这类数字写法。多个资源共用别名时可直接用带命名空间的 ID 指定。以下示例让 `取 2捆粗铁` 解析成 16 个粗铁。
 
+客户端使用 NeoForge 的 `Tags.getTagTranslationKey` 读取物品和方块 Tag 在当前语言资源中的名称。NeoForge 的 `Raw Meats` 对应 `#c:foods/raw_meat`，`Cooked Meats` 对应 `#c:foods/cooked_meat`。取料可用 `!青锋 fetch 4 Raw Meats` 或 `!青锋 fetch 4 #c:foods/raw_meat`。服务端按当前 Tag 成员从附近容器凑足数量，允许混合不同成员。
+
 ```json
 {
   "language": "zh_cn",
@@ -64,6 +76,10 @@
 ```
 
 配置模型后，本地无法解析的聊天指令会发给 AI。游戏进程读取 `PSYCHIC_MODEL_API_KEY`，使用 DeepSeek 端点时也可读取 `DEEPSEEK_API_KEY`。在 `config/psychic-ai.toml` 中修改 `enabled`、`endpoint` 和 `model`，重启后生效。默认端点为 DeepSeek Chat Completions。使用无需密钥的本地兼容模型时可设 `api_key_required = false`。模型返回的函数仍由服务端校验目标、权限和参数。
+
+AI 路由可以用 `lookup_registry` 查当前服务端的注册表及注册项，用 `lookup_tag` 查 Tag、成员样本或某注册项所属的 Tag，用 `lookup_recipe` 按 ID、类型、输入或产物查已加载的配方。配方的产物来自配方公开的展示数据。每条指令最多两次只读查询，同名伙伴共用额度。查询与最终决策合计限时 12 秒。每次查询最多返回 6 条结果，查询额度用完后模型只能选任务或报告无匹配。
+
+AI 无法确定指令时，可以在同一轮返回最多三个候选任务。玩家可在 30 秒内直接在聊天栏回复候选编号。服务端在执行前重新检查目标、权限和参数，同一份候选只能确认一次。发出新的 `!` 指令会清除上一份候选。
 
 批量烧炼可以用 `!熔炉 全烧 minecraft:raw_iron` 发起。熔炉在定义范围内逐批从同一个容器取料，补足所需燃料，完成后将该批产物送回原容器。原容器装不下或失去访问权限时，任务结束，产物留在输出槽。服务器重启后，炉内已投入的原料仍按原版烧炼，批量任务需要重新发起。
 

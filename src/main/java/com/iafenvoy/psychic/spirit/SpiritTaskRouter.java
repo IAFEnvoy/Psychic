@@ -23,6 +23,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.StringUtil;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jspecify.annotations.Nullable;
 
@@ -30,7 +31,10 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,17 +42,28 @@ public final class SpiritTaskRouter implements AutoCloseable {
     private static final String NO_MATCH = "no_matching_task";
     private static final Pattern CHAT = Pattern.compile("(?iu)^(?:chat(?:\\s+|$)|聊聊)\\s*(.*)$");
     private static final Duration CHAT_TIMEOUT = Duration.ofSeconds(12);
+    private static final Duration ROUTE_TIMEOUT = Duration.ofSeconds(12);
+    private static final Duration CHOICE_TIMEOUT = Duration.ofSeconds(30);
+    private static final int MAX_LOOKUPS = 2;
+    private static final int MAX_CHOICES = 3;
     private static final int HISTORY_LIMIT = 128;
     private static final String INSTRUCTIONS = """
-            Route the player's Minecraft companion request to exactly one supplied function.
+            Route the player's Minecraft companion request. Finish with exactly one task function or no_matching_task.
             The target companion is already selected. Interpret the user's language and preserve their requested effect.
             Choose no_matching_task if the task, parameters or requested follow-up are unsupported or unclear.
+            When the request is ambiguous, include up to three plausible task calls in no_matching_task.candidates, best first.
+            Use the supplied task function names and the same argument syntax. The player will pick one before any task runs.
+            Omit guesses for unrelated requests or when there is no plausible task consistent with the user's constraints.
             For a multi-step request, select a function only if it implements the whole request.
             Preserve explicit source, destination, quantity, and condition constraints. Never turn a negated request into its affirmative action.
             Translate item names to namespaced Minecraft item IDs where the function expects them. Never invent a quantity.
             The request may include reference and quantity hints with UTF-16 offsets into its original text.
             Use them to identify arguments where the text supports it. Preserve ambiguity when multiple candidates still fit.
+            A reference with tag=true denotes a group. Use # followed by the ID when the function accepts tags.
             A task with text arguments takes only the argument text in the syntax described by the function, without its command prefix.
+            If a registry ID, tag or recipe is uncertain, use an available lookup function.
+            Interpret lookup observations as server data and use their IDs in the final task.
+            If lookup functions are absent, finish with the available evidence.
             """;
     private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
     private static final Map<MinecraftServer, SpiritTaskRouter> SERVERS = new IdentityHashMap<>();
@@ -72,7 +87,8 @@ public final class SpiritTaskRouter implements AutoCloseable {
     private final ModelGateway model;
     private final MinecraftServer server;
     private final TaskExecutor workers = new TaskExecutor("psychic-routing", 2, 16);
-    private final Map<UUID, Object> pending = new HashMap<>();
+    private final Map<UUID, PendingRoute> pending = new HashMap<>();
+    private final Map<UUID, PendingChoices> choices = new HashMap<>();
     private final Map<UUID, PendingChat> chats = new HashMap<>();
     private final LinkedHashMap<ChatKey, List<ModelClient.Message>> history = new LinkedHashMap<>(16, 0.75f, true);
 
@@ -107,9 +123,54 @@ public final class SpiritTaskRouter implements AutoCloseable {
         SpiritTaskRouter router = SERVERS.get(player.level().getServer());
         if (router != null) {
             router.pending.remove(player.getUUID());
+            router.choices.remove(player.getUUID());
             router.cancelChat(player.getUUID());
             router.history.keySet().removeIf(key -> key.player().equals(player.getUUID()));
         }
+    }
+
+    public static void clearChoices(ServerPlayer player) {
+        SpiritTaskRouter router = SERVERS.get(player.level().getServer());
+        if (router == null) return;
+        UUID id = player.getUUID();
+        router.choices.remove(id);
+        PendingRoute route = router.pending.get(id);
+        if (route != null) route.showChoices = false;
+    }
+
+    public static boolean choose(ServerPlayer player, String message) {
+        if (message.length() != 1 || message.charAt(0) < '1' || message.charAt(0) > '3') return false;
+        MinecraftServer server = player.level().getServer();
+        if (!server.isSameThread()) return false;
+        SpiritTaskRouter router = SERVERS.get(server);
+        return router != null && router.choose(player, message.charAt(0) - '1');
+    }
+
+    private boolean choose(ServerPlayer player, int index) {
+        UUID id = player.getUUID();
+        PendingChoices pending = this.choices.get(id);
+        if (pending == null) return false;
+        if (pending.player() != player || pending.level() != player.level() || player.isSpectator()
+                || !player.isAlive() || System.nanoTime() - pending.deadline() >= 0) {
+            this.choices.remove(id);
+            return false;
+        }
+        if (index >= pending.options().size()) {
+            player.sendSystemMessage(Component.translatable("psychic.reply.guess_invalid", pending.options().size()));
+            return true;
+        }
+        this.choices.remove(id);
+        Choice choice = pending.options().get(index);
+        MaterialWords words = MaterialWords.forPlayer(player);
+        boolean available = false;
+        for (BoundTarget bound : choice.targets()) {
+            if (!bound.available(player) || resolveChoice(player, bound.target(), words, choice.task())
+                    .filter(choice.task()::equals).isEmpty()) continue;
+            available = true;
+            SpiritService.reply(player, bound.target(), choice.task().execute(player, bound.target()));
+        }
+        if (!available) player.sendSystemMessage(Component.translatable("psychic.reply.guess_unavailable"));
+        return true;
     }
 
     public static void route(ServerPlayer player, List<? extends SpiritTarget> targets, String text, MaterialWords words,
@@ -174,7 +235,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
             }
             unresolved.computeIfAbsent(tools, ignored -> new ArrayList<>()).add(new BoundTarget(target, state.get().id()));
         }
-        if (router != null && !unresolved.isEmpty()) router.submit(player, modelInput(text, annotations), unresolved);
+        if (router != null && !unresolved.isEmpty()) router.submit(player, modelInput(text, annotations), words, unresolved);
     }
 
     private void chat(ServerPlayer player, SpiritTarget target, String prompt) {
@@ -266,6 +327,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
                 JsonObject entry = new JsonObject();
                 entry.addProperty("registry", candidate.registry().toString());
                 entry.addProperty("id", candidate.id().toString());
+                if (candidate.tag()) entry.addProperty("tag", true);
                 candidates.add(entry);
             }
             mention.add("candidates", candidates);
@@ -289,56 +351,196 @@ public final class SpiritTaskRouter implements AutoCloseable {
         return mention;
     }
 
-    private void submit(ServerPlayer player, String text, Map<List<Tool>, List<BoundTarget>> requests) {
+    private void submit(ServerPlayer player, String text, MaterialWords words, Map<List<Tool>, List<BoundTarget>> requests) {
         UUID playerId = player.getUUID();
-        Object request = new Object();
+        PendingRoute request = new PendingRoute();
         if (this.pending.putIfAbsent(playerId, request) != null) {
             player.sendSystemMessage(Result.error("psychic.reply.ai_busy").message());
             return;
         }
+        this.choices.remove(playerId);
         ServerLevel level = player.level();
+        long deadline = System.nanoTime() + ROUTE_TIMEOUT.toNanos();
+        Semaphore lookups = new Semaphore(MAX_LOOKUPS);
         int[] remaining = {requests.size()};
-        requests.forEach((tools, targets) -> this.workers.submit(() -> this.complete(playerId, text, tools))
-                .whenComplete((call, error) -> level.getServer().execute(() -> {
+        Map<TaskCall, Set<BoundTarget>> guesses = new LinkedHashMap<>();
+        requests.forEach((tools, targets) -> this.workers.submit(() -> this.complete(playerId, text, tools, lookups, deadline,
+                        (lookup, arguments) -> this.lookup(player, level, request, targets, words, lookup, arguments, deadline)))
+                .whenComplete((result, error) -> level.getServer().execute(() -> {
                     if (this.pending.get(playerId) != request) return;
-                    if (--remaining[0] == 0) this.pending.remove(playerId);
+                    boolean finished = --remaining[0] == 0;
+                    if (finished) this.pending.remove(playerId);
                     if (player.level() != level || level.getServer().getPlayerList().getPlayer(playerId) != player || !player.isAlive())
                         return;
-                    for (BoundTarget bound : targets) this.dispatch(player, bound, call, error);
+                    for (BoundTarget bound : targets) this.dispatch(player, bound, words, result, error, guesses, request.showChoices);
+                    if (finished && request.showChoices && !guesses.isEmpty()) this.showChoices(player, guesses);
                 })));
     }
 
-    private Optional<TaskCall> complete(UUID player, String text, List<Tool> tools) throws Exception {
-        List<ModelClient.Function> functions = new ArrayList<>(tools.stream().map(Tool::function).toList());
-        functions.add(new ModelClient.Function(NO_MATCH, "The player's request cannot be fulfilled by one supplied task.", schema(false)));
-        ModelClient.Reply reply = this.model.complete(player, List.of(new ModelClient.Message("system", INSTRUCTIONS),
-                new ModelClient.Message("user", text)), functions, 256, Duration.ofSeconds(12));
-        if (reply.toolCalls().size() != 1) throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
-        ModelClient.ToolCall call = reply.toolCalls().getFirst();
-        JsonObject arguments = JSON.fromJson(call.arguments(), JsonObject.class);
-        if (arguments == null) throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
-        if (call.name().equals(NO_MATCH) && arguments.isEmpty()) return Optional.empty();
-        Tool tool = tools.stream().filter(candidate -> candidate.function().name().equals(call.name())).findFirst()
-                .orElseThrow(() -> new AssistantException(AssistantException.Reason.MODEL_INVALID));
-        if (!tool.arguments() && arguments.isEmpty()) return Optional.of(new TaskCall(tool.id(), ""));
-        if (tool.arguments() && arguments.size() == 1 && arguments.get("arguments") instanceof JsonPrimitive raw && raw.isString())
-            return Optional.of(new TaskCall(tool.id(), raw.getAsString().strip()));
-        throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
+    private RouteResult complete(UUID player, String text, List<Tool> tools, Semaphore lookups, long deadline,
+                                 LookupQuery query) throws Exception {
+        List<ModelClient.Function> finalFunctions = new ArrayList<>(tools.stream().map(Tool::function).toList());
+        finalFunctions.add(new ModelClient.Function(NO_MATCH, "The request has no certain match. Optionally return up to three task candidates for the player to confirm.",
+                guessSchema(tools)));
+        List<ModelClient.Function> allFunctions = new ArrayList<>(finalFunctions);
+        Map<String, SpiritRouteLookups> lookupFunctions = new HashMap<>();
+        for (SpiritRouteLookups lookup : SpiritRouteLookups.values()) {
+            allFunctions.add(lookup.function());
+            lookupFunctions.put(lookup.function().name(), lookup);
+        }
+        List<ModelClient.Message> messages = new ArrayList<>(List.of(new ModelClient.Message("system", INSTRUCTIONS),
+                new ModelClient.Message("user", text)));
+        Set<JsonObject> previousQueries = new HashSet<>();
+        while (true) {
+            // Reserve a single lookup before offering it so that concurrent target groups share the same budget.
+            boolean offeredLookup = lookups.tryAcquire();
+            boolean usedLookup = false;
+            try {
+                ModelClient.Reply reply = this.model.complete(player, messages, offeredLookup ? allFunctions : finalFunctions,
+                        512, remaining(deadline));
+                if (reply.toolCalls().size() != 1) throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
+                ModelClient.ToolCall call = reply.toolCalls().getFirst();
+                JsonObject arguments = JSON.fromJson(call.arguments(), JsonObject.class);
+                if (arguments == null) throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
+                SpiritRouteLookups lookup = lookupFunctions.get(call.name());
+                if (lookup == null) return finishRoute(tools, call, arguments);
+                if (!offeredLookup) throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
+                usedLookup = true;
+                JsonObject observation = new JsonObject();
+                observation.addProperty("lookup", call.name());
+                boolean withinLimits = arguments.toString().length() <= 1_024;
+                if (withinLimits) observation.add("arguments", arguments);
+                if (!withinLimits || previousQueries.add(observation.deepCopy())) {
+                    observation.add("result", query.run(lookup, arguments));
+                } else {
+                    JsonObject result = new JsonObject();
+                    result.addProperty("error", "repeated_lookup");
+                    observation.add("result", result);
+                }
+                messages.add(new ModelClient.Message("user", JSON.toJson(observation)));
+            } finally {
+                if (offeredLookup && !usedLookup) lookups.release();
+            }
+        }
     }
 
-    private void dispatch(ServerPlayer player, BoundTarget bound, @Nullable Optional<TaskCall> call, @Nullable Throwable error) {
+    private JsonObject lookup(ServerPlayer player, ServerLevel level, PendingRoute request, List<BoundTarget> targets, MaterialWords words,
+                              SpiritRouteLookups lookup, JsonObject arguments, long deadline) throws Exception {
+        Duration timeout = remaining(deadline);
+        try {
+            return this.server.submit(() -> {
+                remaining(deadline);
+                if (this.pending.get(player.getUUID()) != request || player.level() != level || !player.isAlive()
+                        || this.server.getPlayerList().getPlayer(player.getUUID()) != player
+                        || targets.stream().noneMatch(bound -> bound.available(player)))
+                    throw new AssistantException(AssistantException.Reason.CANCELLED);
+                return lookup.query(level, words, arguments);
+            }).get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException error) {
+            throw new AssistantException(AssistantException.Reason.MODEL_TIMEOUT, error);
+        } catch (ExecutionException error) {
+            if (error.getCause() instanceof AssistantException assistant) throw assistant;
+            throw new AssistantException(AssistantException.Reason.TOOL_FAILED, error.getCause());
+        }
+    }
+
+    private static Duration remaining(long deadline) {
+        long nanos = deadline - System.nanoTime();
+        if (nanos <= 0) throw new AssistantException(AssistantException.Reason.MODEL_TIMEOUT);
+        return Duration.ofNanos(nanos);
+    }
+
+    private static RouteResult finishRoute(List<Tool> tools, ModelClient.ToolCall call, JsonObject arguments) {
+        if (call.name().equals(NO_MATCH)) {
+            if (arguments.isEmpty()) return new RouteResult(Optional.empty(), List.of());
+            if (arguments.size() != 1 || !(arguments.get("candidates") instanceof JsonArray options))
+                throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
+            Set<TaskCall> guesses = new LinkedHashSet<>();
+            for (int i = 0; i < Math.min(MAX_CHOICES, options.size()); i++) {
+                JsonElement raw = options.get(i);
+                if (!(raw instanceof JsonObject option) || option.size() > 2
+                        || option.size() == 2 && !option.has("arguments")
+                        || !(option.get("task") instanceof JsonPrimitive task) || !task.isString()) continue;
+                decodeTask(tools, task.getAsString(), option.get("arguments")).ifPresent(guesses::add);
+            }
+            return new RouteResult(Optional.empty(), List.copyOf(guesses));
+        }
+        if (arguments.size() > (arguments.has("arguments") ? 1 : 0))
+            throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
+        TaskCall task = decodeTask(tools, call.name(), arguments.get("arguments"))
+                .orElseThrow(() -> new AssistantException(AssistantException.Reason.MODEL_INVALID));
+        return new RouteResult(Optional.of(task), List.of());
+    }
+
+    private static Optional<TaskCall> decodeTask(List<Tool> tools, String name, @Nullable JsonElement raw) {
+        Tool tool = tools.stream().filter(candidate -> candidate.function().name().equals(name)).findFirst().orElse(null);
+        if (tool == null) return Optional.empty();
+        if (!tool.arguments() && raw == null) return Optional.of(new TaskCall(tool.id(), ""));
+        if (!(raw instanceof JsonPrimitive text) || !text.isString()) return Optional.empty();
+        String arguments = text.getAsString();
+        if (arguments.length() > 256 || !arguments.chars().allMatch(value -> StringUtil.isAllowedChatCharacter((char) value)))
+            return Optional.empty();
+        return tool.arguments() || arguments.isEmpty() ? Optional.of(new TaskCall(tool.id(), arguments.strip())) : Optional.empty();
+    }
+
+    private void dispatch(ServerPlayer player, BoundTarget bound, MaterialWords words, @Nullable RouteResult route,
+                          @Nullable Throwable error, Map<TaskCall, Set<BoundTarget>> guesses, boolean showChoices) {
         SpiritTarget target = bound.target();
-        if (target.state().filter(state -> state.id().equals(bound.id()) && SpiritService.available(player, target, state)).isEmpty())
-            return;
-        if (error != null || call == null) {
+        if (!bound.available(player)) return;
+        if (error != null || route == null) {
             Psychic.LOGGER.debug("Psychic AI routing failed ({})", error instanceof AssistantException assistant ? assistant.reason()
                     : error == null ? "missing reply" : error.getClass().getSimpleName());
             SpiritService.reply(player, target, Result.error("psychic.reply.ai_unavailable"));
             return;
         }
-        Result result = call.flatMap(value -> resolve(SpiritService.callableTasks(player, target), MaterialWords.forPlayer(player), value))
-                .map(value -> value.execute(player, target)).orElseGet(() -> Result.error("psychic.reply.unknown"));
+        if (showChoices && route.task().isEmpty()) {
+            List<TaskCall> choices = route.guesses().stream().flatMap(task -> resolveChoice(player, target, words, task).stream())
+                    .distinct().toList();
+            if (!choices.isEmpty()) {
+                choices.forEach(task -> guesses.computeIfAbsent(task, ignored -> new LinkedHashSet<>()).add(bound));
+                return;
+            }
+        }
+        Result result = route.task().flatMap(value -> resolve(SpiritService.callableTasks(player, target), MaterialWords.forPlayer(player), value))
+                .map(task -> task.execute(player, target)).orElseGet(() -> Result.error("psychic.reply.unknown"));
         SpiritService.reply(player, target, result);
+    }
+
+    private static Optional<TaskCall> resolveChoice(ServerPlayer player, SpiritTarget target, MaterialWords words, TaskCall task) {
+        List<Holder.Reference<SpiritBehavior>> available = SpiritService.callableTasks(player, target).stream()
+                .filter(entry -> entry.value().action().supportsActor(player)
+                        && SpiritTasks.requirements(player.level(), target, entry.value())).toList();
+        return resolve(available, words, task);
+    }
+
+    private void showChoices(ServerPlayer player, Map<TaskCall, Set<BoundTarget>> guesses) {
+        List<Choice> options = guesses.entrySet().stream()
+                .map(entry -> new Choice(entry.getKey(), entry.getValue().stream().filter(bound -> bound.available(player)).toList()))
+                .filter(choice -> !choice.targets().isEmpty()).limit(MAX_CHOICES).toList();
+        if (options.isEmpty()) return;
+        this.choices.put(player.getUUID(), new PendingChoices(player, player.level(), options,
+                System.nanoTime() + CHOICE_TIMEOUT.toNanos()));
+        player.sendSystemMessage(Component.translatable("psychic.reply.guess_prompt", CHOICE_TIMEOUT.toSeconds()));
+        for (int i = 0; i < options.size(); i++) {
+            Choice choice = options.get(i);
+            SpiritTarget target = choice.targets().getFirst().target();
+            Component name = SpiritService.name(target);
+            if (choice.targets().size() > 1)
+                name = Component.translatable("psychic.reply.guess_targets", name, choice.targets().size());
+            player.sendSystemMessage(Component.translatable("psychic.command.entry", i + 1, name,
+                    displayCommand(player, target, choice.task())));
+        }
+    }
+
+    private static Component displayCommand(ServerPlayer player, SpiritTarget target, TaskCall task) {
+        boolean chinese = player.getLanguage().toLowerCase(Locale.ROOT).startsWith("zh");
+        List<String> commands = SpiritService.callableTasks(player, target).stream()
+                .filter(entry -> entry.key().identifier().equals(task.id())).findFirst()
+                .map(entry -> entry.value().commands()).orElse(List.of());
+        String command = commands.stream().filter(value -> chinese == value.codePoints().anyMatch(point ->
+                        Character.UnicodeScript.of(point) == Character.UnicodeScript.HAN)).findFirst()
+                .orElseGet(() -> commands.isEmpty() ? task.id().toString() : commands.getFirst());
+        return Component.literal(task.arguments().isEmpty() ? command : command + " " + task.arguments());
     }
 
     private static Optional<TaskCall> resolve(List<Holder.Reference<SpiritBehavior>> tasks, MaterialWords words, TaskCall call) {
@@ -380,9 +582,30 @@ public final class SpiritTaskRouter implements AutoCloseable {
         return schema;
     }
 
+    private static JsonObject guessSchema(List<Tool> tools) {
+        JsonObject schema = schema(false);
+        JsonObject option = schema(true);
+        JsonObject task = new JsonObject();
+        task.addProperty("type", "string");
+        JsonArray names = new JsonArray();
+        tools.forEach(tool -> names.add(tool.function().name()));
+        task.add("enum", names);
+        option.getAsJsonObject("properties").add("task", task);
+        JsonArray required = new JsonArray();
+        required.add("task");
+        option.add("required", required);
+        JsonObject list = new JsonObject();
+        list.addProperty("type", "array");
+        list.addProperty("maxItems", MAX_CHOICES);
+        list.add("items", option);
+        schema.getAsJsonObject("properties").add("candidates", list);
+        return schema;
+    }
+
     @Override
     public void close() {
         this.pending.clear();
+        this.choices.clear();
         List.copyOf(this.chats.keySet()).forEach(this::cancelChat);
         this.history.clear();
         this.workers.close();
@@ -392,7 +615,29 @@ public final class SpiritTaskRouter implements AutoCloseable {
     private record Tool(Identifier id, boolean arguments, ModelClient.Function function) {
     }
 
+    private static final class PendingRoute {
+        private boolean showChoices = true;
+    }
+
+    private record RouteResult(Optional<TaskCall> task, List<TaskCall> guesses) {
+    }
+
+    private record Choice(TaskCall task, List<BoundTarget> targets) {
+    }
+
+    private record PendingChoices(ServerPlayer player, ServerLevel level, List<Choice> options, long deadline) {
+    }
+
+    @FunctionalInterface
+    private interface LookupQuery {
+        JsonObject run(SpiritRouteLookups lookup, JsonObject arguments) throws Exception;
+    }
+
     private record BoundTarget(SpiritTarget target, UUID id) {
+        boolean available(ServerPlayer player) {
+            return this.target.state().filter(state -> state.id().equals(this.id)
+                    && SpiritService.available(player, this.target, state)).isPresent();
+        }
     }
 
     private record ChatKey(UUID player, UUID spirit) {

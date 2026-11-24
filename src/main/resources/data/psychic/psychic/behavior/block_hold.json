@@ -1,0 +1,9 @@
+{
+  "type": "active",
+  "target_types": ["fixed"],
+  "commands": ["hold", "长按"],
+  "arguments": true,
+  "priority": 10,
+  "tool_description": "Hold the block interaction for a duration, such as 3s or 60t. An empty argument uses the configured default.",
+  "action": {"type": "psychic:block_interaction", "mode": "hold"}
+}

@@ -29,6 +29,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -63,6 +64,11 @@ public final class SpiritEvents {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void chooseTask(ServerChatEvent event) {
+        if (SpiritTaskRouter.choose(event.getPlayer(), event.getRawText().strip())) event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void place(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         BlockEntity block = player.level().getBlockEntity(event.getPos());
@@ -75,7 +81,8 @@ public final class SpiritEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void interactBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || event.getHand() != InteractionHand.MAIN_HAND
+        if (event instanceof SpiritBlockInteraction.RightClick || !(event.getEntity() instanceof ServerPlayer player)
+                || event.getHand() != InteractionHand.MAIN_HAND
                 || !player.isShiftKeyDown() || !player.getMainHandItem().isEmpty()) return;
         BlockEntity block = player.level().getBlockEntity(event.getPos());
         if (block == null) return;

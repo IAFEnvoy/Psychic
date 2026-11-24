@@ -1,0 +1,4 @@
+{
+  "block_entity_type": "#psychic:bell",
+  "modules": ["psychic:status", "psychic:bell_interaction"]
+}

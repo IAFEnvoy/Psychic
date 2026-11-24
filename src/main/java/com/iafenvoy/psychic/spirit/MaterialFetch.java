@@ -19,9 +19,12 @@ import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public final class MaterialFetch {
@@ -31,21 +34,24 @@ public final class MaterialFetch {
     public static Result start(SpiritContext context) {
         if (!(context.target() instanceof Carried target)) return Result.error("psychic.reply.unsupported");
         if (target.stack().has(PsychicRegistries.TASK_CARGO.get())) return Result.error("psychic.fetch.carrying");
-        MaterialSources.Request request = MaterialSources.parse(context);
+        MaterialSources.FetchRequest request = MaterialWords.forPlayer(context.player()).fetchRequest(context.arguments());
         if (request == null) return Result.error("psychic.fetch.usage");
         int range = MaterialSources.range(context);
         if (range == 0) return Result.error("psychic.reply.unsupported");
         Vec3 origin = context.player().getEyePosition();
         List<MaterialSources.Source> sources = MaterialSources.nearby(context, origin, range, null);
-        MaterialSources.Plan plan = MaterialSources.plan(request, sources);
-        if (plan == null) return Result.error("psychic.fetch.missing");
+        List<MaterialSources.Pickup> plan = MaterialSources.fetchPlan(request, sources);
+        if (plan.isEmpty()) return Result.error("psychic.fetch.missing");
         try (Transaction transaction = Transaction.openRoot()) {
-            if (PlayerInventoryWrapper.of(context.player()).insert(plan.resource(), request.amount(), transaction) != request.amount())
-                return Result.error("psychic.reply.inventory_full");
+            var inventory = PlayerInventoryWrapper.of(context.player());
+            for (MaterialSources.Pickup pickup : plan) {
+                if (inventory.insert(pickup.resource(), pickup.amount(), transaction) != pickup.amount())
+                    return Result.error("psychic.reply.inventory_full");
+            }
         }
         SpiritEntity entity = SpiritCompanions.deploy(context.player(), target);
         if (entity == null) return SpiritCompanions.deploymentError(context.player());
-        if (!SpiritTasks.submit(context, new FetchRun(context, entity, plan, range + 2.0)))
+        if (!SpiritTasks.submit(context, new FetchRun(context, entity, request, plan, range + 2.0)))
             return Result.error("psychic.reply.busy");
         SpiritCompanions.syncBack(context.player());
         return Result.ok("psychic.reply.working");
@@ -63,26 +69,36 @@ public final class MaterialFetch {
     }
 
     static int deliver(ServerPlayer player, ItemStack stack) {
-        TaskCargo cargo = stack.get(PsychicRegistries.TASK_CARGO.get());
+        List<TaskCargo> cargo = stack.get(PsychicRegistries.TASK_CARGO.get());
         if (cargo == null) return 0;
-        int inserted;
+        List<TaskCargo> remaining = new ArrayList<>();
+        int delivered = 0;
+        long experience = 0;
         try (Transaction transaction = Transaction.openRoot()) {
-            inserted = PlayerInventoryWrapper.of(player).insert(cargo.resource(), cargo.amount(), transaction);
-            if (inserted == 0) return 0;
+            var inventory = PlayerInventoryWrapper.of(player);
+            for (TaskCargo batch : cargo) {
+                int inserted = inventory.insert(batch.resource(), batch.amount(), transaction);
+                delivered += inserted;
+                experience += (long) inserted * batch.experiencePerItem();
+                if (inserted < batch.amount())
+                    remaining.add(new TaskCargo(batch.resource(), batch.amount() - inserted, batch.experiencePerItem()));
+            }
+            if (delivered == 0) return 0;
             transaction.commit();
         }
-        if (inserted == cargo.amount()) stack.remove(PsychicRegistries.TASK_CARGO.get());
-        else
-            stack.set(PsychicRegistries.TASK_CARGO.get(), new TaskCargo(cargo.resource(), cargo.amount() - inserted, cargo.experiencePerItem()));
-        SpiritProgression.award(player.level(), new Carried(stack), (long) inserted * cargo.experiencePerItem());
+        if (remaining.isEmpty()) stack.remove(PsychicRegistries.TASK_CARGO.get());
+        else stack.set(PsychicRegistries.TASK_CARGO.get(), List.copyOf(remaining));
+        SpiritProgression.award(player.level(), new Carried(stack), experience);
         player.getInventory().setChanged();
-        return inserted;
+        return delivered;
     }
 
     private static final class FetchRun implements TaskExecution {
         private final SpiritContext context;
         private final SpiritEntity entity;
-        private final MaterialSources.Plan plan;
+        private final MaterialSources.FetchRequest request;
+        private final Component materialName;
+        private final List<Map.Entry<MaterialSources.Source, List<MaterialSources.Pickup>>> stops;
         private final double range;
         private FlightLeg leg;
         private int index;
@@ -90,17 +106,23 @@ public final class MaterialFetch {
         private boolean returning;
         private boolean incomplete;
 
-        private FetchRun(SpiritContext context, SpiritEntity entity, MaterialSources.Plan plan, double range) {
+        private FetchRun(SpiritContext context, SpiritEntity entity, MaterialSources.FetchRequest request,
+                         List<MaterialSources.Pickup> pickups, double range) {
             this.context = context;
             this.entity = entity;
-            this.plan = plan;
+            this.request = request;
+            this.materialName = request.name(pickups.getFirst().resource());
+            Map<MaterialSources.Source, List<MaterialSources.Pickup>> stops = new LinkedHashMap<>();
+            for (MaterialSources.Pickup pickup : pickups)
+                stops.computeIfAbsent(pickup.source(), ignored -> new ArrayList<>()).add(pickup);
+            this.stops = List.copyOf(stops.entrySet());
             this.range = range;
             this.leg = this.outboundLeg();
         }
 
         private FlightLeg outboundLeg() {
-            MaterialSources.Withdrawal stop = this.plan.withdrawals().get(this.index);
-            return this.entity.flightLeg(this.range, () -> approach(this.entity, stop.source()));
+            MaterialSources.Source source = this.stops.get(this.index).getKey();
+            return this.entity.flightLeg(this.range, () -> approach(this.entity, source));
         }
 
         @Override
@@ -112,14 +134,13 @@ public final class MaterialFetch {
                 if (delivered == 0 || delivered < this.collected) {
                     this.reply(Result.error("psychic.fetch.carrying"));
                 } else {
-                    Component name = this.plan.resource().toStack().getHoverName();
-                    this.reply(this.incomplete ? Result.error("psychic.fetch.partial", delivered, name)
-                            : Result.ok("psychic.fetch.done", delivered, name));
+                    this.reply(this.incomplete ? Result.error("psychic.fetch.partial", delivered, this.materialName)
+                            : Result.ok("psychic.fetch.done", delivered, this.materialName));
                 }
                 return true;
             }
             if (progress == FlightProgress.ARRIVED && this.withdraw()) {
-                if (++this.index < this.plan.withdrawals().size()) {
+                if (++this.index < this.stops.size()) {
                     this.leg = this.outboundLeg();
                     return false;
                 }
@@ -131,19 +152,26 @@ public final class MaterialFetch {
                 return true;
             }
             this.returning = true;
-            this.leg = this.entity.flightLeg(this.range, () -> this.context.player().getEyePosition().add(0, -0.55, 0));
+            this.leg = this.entity.returnToOwner(this.range);
             return false;
         }
 
         private boolean withdraw() {
-            MaterialSources.Withdrawal withdrawal = this.plan.withdrawals().get(this.index);
+            List<MaterialSources.Pickup> pickups = this.stops.get(this.index).getValue();
             try (Transaction transaction = Transaction.openRoot()) {
-                if (!withdrawal.extract(this.plan.resource(), transaction)) return false;
+                for (MaterialSources.Pickup pickup : pickups) {
+                    if (!this.request.matches(pickup.resource()) || !pickup.extract(transaction)) return false;
+                }
                 transaction.commit();
             }
-            this.collected += withdrawal.amount();
-            this.entity.stack().set(PsychicRegistries.TASK_CARGO.get(), new TaskCargo(this.plan.resource(), this.collected,
-                    this.context.task().orElseThrow().policy().experienceUnits()));
+            ItemStack stack = this.entity.stack();
+            List<TaskCargo> cargo = new ArrayList<>(stack.getOrDefault(PsychicRegistries.TASK_CARGO, List.of()));
+            int experience = this.context.task().orElseThrow().policy().experienceUnits();
+            for (MaterialSources.Pickup pickup : pickups) {
+                this.collected += pickup.amount();
+                cargo.add(new TaskCargo(pickup.resource(), pickup.amount(), experience));
+            }
+            stack.set(PsychicRegistries.TASK_CARGO, List.copyOf(cargo));
             return true;
         }
 
@@ -156,7 +184,7 @@ public final class MaterialFetch {
         @Override
         public Optional<Component> progress() {
             return Optional.of(Component.translatable(this.returning ? "psychic.task.fetch.returning" : "psychic.task.fetch.collecting",
-                    this.collected, this.plan.resource().toStack().getHoverName()));
+                    this.collected, this.materialName));
         }
 
         private void reply(Result result) {

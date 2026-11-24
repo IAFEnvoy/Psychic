@@ -6,6 +6,7 @@ import com.iafenvoy.assistant.text.TextAnnotator;
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.data.MaterialLanguage;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -14,6 +15,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -26,12 +28,13 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Resolves material words before the inventory planner receives a concrete item and count.
+ * Resolves material words to registry entries and tags.
  */
 public final class MaterialWords {
     private static final Set<Identifier> FALLBACK_LANGUAGES = Set.of(Psychic.id("en_us"), Psychic.id("zh_cn"));
@@ -40,6 +43,7 @@ public final class MaterialWords {
     private final Map<String, Set<Identifier>> blocks = new HashMap<>();
     private final Map<String, Set<Identifier>> localizedItems = new HashMap<>();
     private final Map<String, Set<Identifier>> localizedBlocks = new HashMap<>();
+    private final Map<String, Set<Identifier>> localizedItemTags = new HashMap<>();
     private final Map<String, Set<Integer>> localizedQuantities = new HashMap<>();
     private final Map<String, Integer> units = new HashMap<>();
     private final Map<String, Integer> quantities = new HashMap<>();
@@ -72,8 +76,8 @@ public final class MaterialWords {
                 String name = ref.span().text(text);
                 for (TextAnnotations.Candidate candidate : ref.candidates()) {
                     if (candidate.registry().equals(Registries.ITEM.identifier()))
-                        add(this.localizedItems, name, candidate.id());
-                    if (candidate.registry().equals(Registries.BLOCK.identifier()))
+                        add(candidate.tag() ? this.localizedItemTags : this.localizedItems, name, candidate.id());
+                    if (!candidate.tag() && candidate.registry().equals(Registries.BLOCK.identifier()))
                         add(this.localizedBlocks, name, candidate.id());
                 }
             }
@@ -165,28 +169,69 @@ public final class MaterialWords {
         return this.ids(text, this.blocks, this.localizedBlocks, BuiltInRegistries.BLOCK);
     }
 
+    private List<String> itemTagArguments(String word) {
+        if (word.startsWith("#")) {
+            Identifier id = Identifier.tryParse(word.substring(1));
+            return id != null && hasItemTag(id) ? List.of("#" + id) : List.of();
+        }
+        return this.localizedItemTags.getOrDefault(word, Set.of()).stream().filter(MaterialWords::hasItemTag)
+                .sorted().map(id -> "#" + id).toList();
+    }
+
+    List<String> itemArguments(String text) {
+        String word = normalize(text);
+        List<String> items = this.itemIds(word).stream()
+                .filter(id -> BuiltInRegistries.ITEM.getOptional(id).filter(item -> item != Items.AIR).isPresent())
+                .sorted().map(Identifier::toString).toList();
+        return items.isEmpty() ? this.itemTagArguments(word) : items;
+    }
+
+    private static boolean hasItemTag(Identifier id) {
+        return BuiltInRegistries.ITEM.get(TagKey.create(Registries.ITEM, id)).filter(tag -> tag.size() > 0).isPresent();
+    }
+
     int quantity(String text) {
         int amount = this.amount(normalize(text));
         return amount >= 1 && amount <= 64 ? amount : 0;
     }
 
     public MaterialSources.@Nullable Request request(String arguments) {
-        String text = normalize(arguments);
-        Item exact = this.item(text);
-        if (exact != null) return new MaterialSources.Request(exact, 1);
-        Matcher matcher = this.prefix.matcher(text);
-        MaterialSources.Request request = matcher.matches() ? this.request(matcher.group(2), matcher.group(1)) : null;
-        if (request != null) return request;
-        matcher = this.multiplied.matcher(text);
-        if (matcher.matches()) return this.request(matcher.group(1), matcher.group(2));
-        matcher = this.suffix.matcher(text);
-        return matcher.matches() ? this.request(matcher.group(1), matcher.group(2)) : null;
+        return this.parseRequest(arguments, (name, amount) -> {
+            Item item = this.item(name);
+            return item == null ? null : new MaterialSources.Request(item, amount);
+        });
     }
 
-    private MaterialSources.@Nullable Request request(String name, String quantity) {
-        Item item = this.item(name);
-        int amount = this.amount(quantity.strip());
-        return item == null || amount < 1 || amount > 64 ? null : new MaterialSources.Request(item, amount);
+    public MaterialSources.@Nullable FetchRequest fetchRequest(String arguments) {
+        return this.parseRequest(arguments, (name, amount) -> {
+            List<String> candidates = this.itemArguments(name);
+            if (candidates.size() != 1) return null;
+            String material = candidates.getFirst();
+            if (material.startsWith("#"))
+                return new MaterialSources.FetchRequest(Either.right(TagKey.create(Registries.ITEM,
+                        Identifier.parse(material.substring(1)))), amount);
+            Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(material));
+            return new MaterialSources.FetchRequest(Either.left(item), amount);
+        });
+    }
+
+    private <T> @Nullable T parseRequest(String arguments, BiFunction<String, Integer, @Nullable T> resolve) {
+        String text = normalize(arguments);
+        T exact = resolve.apply(text, 1);
+        if (exact != null) return exact;
+        Matcher matcher = this.prefix.matcher(text);
+        if (matcher.matches()) {
+            int amount = this.quantity(matcher.group(1));
+            T request = amount == 0 ? null : resolve.apply(matcher.group(2), amount);
+            if (request != null) return request;
+        }
+        matcher = this.multiplied.matcher(text);
+        if (!matcher.matches()) {
+            matcher = this.suffix.matcher(text);
+            if (!matcher.matches()) return null;
+        }
+        int amount = this.quantity(matcher.group(2));
+        return amount == 0 ? null : resolve.apply(matcher.group(1), amount);
     }
 
     private int amount(String text) {

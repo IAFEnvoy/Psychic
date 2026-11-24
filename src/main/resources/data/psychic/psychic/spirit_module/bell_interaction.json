@@ -1,0 +1,4 @@
+{
+  "tasks": ["psychic:block_press", "psychic:block_hold", "psychic:block_release"],
+  "abilities": ["psychic:bell_interaction"]
+}

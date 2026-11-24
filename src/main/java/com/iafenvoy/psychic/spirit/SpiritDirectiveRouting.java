@@ -16,7 +16,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.EntityBlock;
 
 import java.util.*;
@@ -55,9 +54,7 @@ public final class SpiritDirectiveRouting {
             if (!aliases.isEmpty()) triggers.put(operation, aliases);
         });
         return RoutingGrammar.forScope(server, SCOPE, language).withOperationWords(triggers).parse(text, (field, fragment) -> switch (field) {
-            case "item" -> words.itemIds(fragment).stream()
-                    .filter(id -> BuiltInRegistries.ITEM.getOptional(id).filter(item -> item != Items.AIR).isPresent())
-                    .sorted().map(Identifier::toString).toList();
+            case "item" -> words.itemArguments(fragment);
             case "container" -> words.blockIds(fragment).stream()
                     .filter(id -> BuiltInRegistries.BLOCK.getOptional(id).orElse(null) instanceof EntityBlock)
                     .sorted().map(Identifier::toString).toList();

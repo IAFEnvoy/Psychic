@@ -11,6 +11,7 @@ import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.iafenvoy.psychic.task.SpiritTasks;
 import com.iafenvoy.psychic.task.TaskScheduler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -58,6 +59,7 @@ public final class SpiritEntity extends PathfinderMob {
     private static final byte WORKING = 2;
     private static final Identifier DEFAULT_PROFILE = Psychic.id("default");
     private static final double ARRIVAL_RADIUS = 0.52;
+    private static final double OWNER_APPROACH_DISTANCE = 1.8;
 
     private ItemStack stack = ItemStack.EMPTY;
     private @Nullable LivingEntity owner;
@@ -225,6 +227,32 @@ public final class SpiritEntity extends PathfinderMob {
         return new FlightLeg(range, destination);
     }
 
+    public FlightLeg returnToOwner(double range) {
+        LivingEntity owner = this.owner;
+        if (owner == null) throw new IllegalStateException("Spirit has no owner to return to");
+        List<Vec3> offsets = this.ownerApproachOffsets(owner);
+        return this.flightLeg(range, () -> this.ownerApproach(owner, offsets));
+    }
+
+    private List<Vec3> ownerApproachOffsets(LivingEntity owner) {
+        Direction facing = Direction.fromYRot(owner.getYRot());
+        Vec3 side = facing.getClockWise().getUnitVec3().scale(OWNER_APPROACH_DISTANCE);
+        if (this.position().subtract(owner.position()).dot(side) < 0) side = side.reverse();
+        Vec3 back = facing.getOpposite().getUnitVec3().scale(OWNER_APPROACH_DISTANCE);
+        return List.of(side, side.reverse(), back, back.reverse());
+    }
+
+    private @Nullable Vec3 ownerApproach(LivingEntity owner, List<Vec3> offsets) {
+        double halfHeight = this.getBbHeight() / 2;
+        Vec3 waist = owner.position().add(0, Math.max(owner.getBbHeight() / 2, halfHeight), 0);
+        for (Vec3 offset : offsets) {
+            Vec3 center = waist.add(offset);
+            Vec3 destination = center.add(0, -halfHeight, 0);
+            if (this.canOccupy(destination) && this.clearPath(waist, center).equals(center)) return destination;
+        }
+        return null;
+    }
+
     @Override
     public void tick() {
         if (this.level() instanceof ServerLevel level) {
@@ -373,6 +401,7 @@ public final class SpiritEntity extends PathfinderMob {
         private double speed;
         private boolean arrived;
         private FlightRoute route = SpiritEntity.this.flightRoute();
+        private List<Vec3> offsets = List.of();
 
         @Override
         public boolean canUse() {
@@ -390,15 +419,19 @@ public final class SpiritEntity extends PathfinderMob {
             this.speed = 0;
             this.arrived = false;
             this.route = SpiritEntity.this.flightRoute();
+            LivingEntity player = SpiritEntity.this.owner;
+            if (player != null) this.offsets = SpiritEntity.this.ownerApproachOffsets(player);
         }
 
         @Override
         public void tick() {
             LivingEntity player = SpiritEntity.this.owner;
             if (player == null) return;
-            Vec3 anchor = SpiritEntity.this.anchor(player);
-            Vec3 radial = SpiritEntity.this.position().subtract(anchor).multiply(1, 0, 1).normalize();
-            Vec3 destination = SpiritEntity.this.clearPath(anchor, anchor.add(radial.scale(1.8)));
+            Vec3 destination = SpiritEntity.this.ownerApproach(player, this.offsets);
+            if (destination == null) {
+                this.speed = 0;
+                return;
+            }
             if (SpiritEntity.this.distanceToSqr(player) > 144) {
                 SpiritEntity.this.snapTo(destination, SpiritEntity.this.getYRot(), 0);
                 this.speed = 0;

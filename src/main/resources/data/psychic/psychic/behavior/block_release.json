@@ -1,0 +1,7 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["release", "松开", "停按"],
+  "tool_description": "End a currently held block interaction.",
+  "action": {"type": "psychic:block_interaction", "mode": "release"}
+}

@@ -171,6 +171,12 @@ public final class TaskScheduler {
         this.stop(id, End.CANCELLED);
     }
 
+    public boolean cancelChannel(Identifier channel) {
+        List<Job> matching = this.jobs.stream().filter(job -> job.execution.channel().equals(channel)).toList();
+        matching.forEach(job -> this.finish(job, End.CANCELLED));
+        return !matching.isEmpty();
+    }
+
     public boolean stop(Identifier id, End reason) {
         Job job = this.jobs.stream().filter(candidate -> candidate.task.id().equals(id)).findFirst().orElse(null);
         if (job == null) return false;

@@ -1,0 +1,6 @@
+{
+  "type": "psychic:block_interaction",
+  "max_hold_ticks": 200,
+  "repeat_interval_ticks": 20,
+  "hidden": true
+}

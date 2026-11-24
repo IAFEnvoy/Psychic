@@ -6,13 +6,16 @@ import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.data.SpiritState;
 import com.iafenvoy.psychic.event.SpiritAccessEvent;
 import com.iafenvoy.psychic.registry.PsychicRegistries;
+import com.mojang.datafixers.util.Either;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +32,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
@@ -186,6 +190,38 @@ public final class MaterialSources {
         return plan(sources, (resource, source) -> resource.is(request.item()) ? request.amount() : 0, null);
     }
 
+    static List<Pickup> fetchPlan(FetchRequest request, List<Source> sources) {
+        Item item = request.material().left().orElse(null);
+        if (item != null) {
+            Plan plan = plan(new Request(item, request.amount()), sources);
+            return plan == null ? List.of() : plan.withdrawals().stream()
+                    .map(stop -> new Pickup(stop.source(), plan.resource(), stop.amount())).toList();
+        }
+        List<Pickup> pickups = new ArrayList<>();
+        int remaining = request.amount();
+        try (Transaction simulate = Transaction.openRoot()) {
+            for (Source source : sources) {
+                List<ResourceHandler<ItemResource>> handlers = source.open().get();
+                Set<ItemResource> variants = new LinkedHashSet<>();
+                for (ResourceHandler<ItemResource> handler : handlers) {
+                    for (int slot = 0; slot < handler.size(); slot++) {
+                        ItemResource resource = handler.getResource(slot);
+                        if (!resource.isEmpty() && request.matches(resource) && !carriesSpirit(resource))
+                            variants.add(resource);
+                    }
+                }
+                for (ItemResource resource : variants) {
+                    int count = extract(handlers, resource, remaining, simulate);
+                    if (count == 0) continue;
+                    pickups.add(new Pickup(source, resource, count));
+                    remaining -= count;
+                    if (remaining == 0) return List.copyOf(pickups);
+                }
+            }
+        }
+        return List.of();
+    }
+
     static @Nullable Plan fromSource(Source source, Item item) {
         List<ResourceHandler<ItemResource>> handlers = source.open().get();
         Set<ItemResource> variants = new LinkedHashSet<>();
@@ -275,6 +311,33 @@ public final class MaterialSources {
 
         public String arguments() {
             return this.amount + " " + BuiltInRegistries.ITEM.getKey(this.item);
+        }
+    }
+
+    public record FetchRequest(Either<Item, TagKey<Item>> material, int amount) {
+        public FetchRequest {
+            if (material.left().filter(item -> item == Items.AIR).isPresent() || amount < 1 || amount > 64)
+                throw new IllegalArgumentException("Invalid material request");
+        }
+
+        public String arguments() {
+            return this.amount + " " + this.material.map(item -> BuiltInRegistries.ITEM.getKey(item).toString(),
+                    tag -> "#" + tag.location());
+        }
+
+        boolean matches(ItemResource resource) {
+            return this.material.map(resource::is, tag -> resource.value().builtInRegistryHolder().is(tag));
+        }
+
+        Component name(ItemResource item) {
+            return this.material.map(ignored -> item.toStack().getHoverName(), tag ->
+                    Component.translatableWithFallback(Tags.getTagTranslationKey(tag), "#" + tag.location()));
+        }
+    }
+
+    record Pickup(Source source, ItemResource resource, int amount) {
+        boolean extract(TransactionContext transaction) {
+            return MaterialSources.extract(this.source.open().get(), this.resource, this.amount, transaction) == this.amount;
         }
     }
 

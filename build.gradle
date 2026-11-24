@@ -14,8 +14,7 @@ group = mod_group_id
 
 def assistantCore = gradle.includedBuild('assistant-core')
 def assistantCoreMetadata = new Properties()
-def assistantCoreProperties = layout.projectDirectory.file(
-        assistantCore.projectDir.toPath().resolve('gradle.properties').toString())
+def assistantCoreProperties = layout.projectDirectory.file(assistantCore.projectDir.toPath().resolve('gradle.properties').toString())
 assistantCoreMetadata.load(new StringReader(providers.fileContents(assistantCoreProperties).asText.get()))
 def assistantCoreVersion = assistantCoreMetadata.getProperty('mod_version')
 
@@ -35,6 +34,7 @@ testModSourceSet.runtimeClasspath += sourceSets.main.output
 repositories {
     maven { url = 'https://cursemaven.com' }
     maven { url = 'https://maven.latvian.dev/releases' }
+    maven { url = "https://maven.theillusivec4.top/" }
 }
 
 base {
@@ -115,6 +115,8 @@ configurations {
 dependencies {
     implementation "curse.maven:saturn-lib-1767455:${saturn_file_id}"
     implementation jarJar("com.iafenvoy.assistant:assistant-core:" + assistantCoreVersion)
+    implementation jarJar("top.theillusivec4.curios:curios-neoforge:$curios_version")
+
     compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
 
     implementation "curse.maven:jade-324717:8651070"
@@ -183,7 +185,7 @@ publishing {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8' 
+    options.encoding = 'UTF-8'
 }
 
 idea {

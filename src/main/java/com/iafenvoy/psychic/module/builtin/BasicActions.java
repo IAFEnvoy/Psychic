@@ -320,12 +320,12 @@ public final class BasicActions {
 
         @Override
         public boolean parsesArguments(String arguments) {
-            return MaterialSources.parse(arguments) != null;
+            return MaterialWords.defaults().fetchRequest(arguments) != null;
         }
 
         @Override
         public Optional<String> resolveArguments(MaterialWords words, String arguments) {
-            return Optional.ofNullable(words.request(arguments)).map(MaterialSources.Request::arguments);
+            return Optional.ofNullable(words.fetchRequest(arguments)).map(MaterialSources.FetchRequest::arguments);
         }
 
         @Override

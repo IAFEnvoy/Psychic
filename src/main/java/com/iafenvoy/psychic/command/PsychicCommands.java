@@ -62,6 +62,7 @@ public final class PsychicCommands {
     public static void chat(ServerPlayer player, String input, TextAnnotations annotations) {
         String text = input.substring(1).strip();
         if (text.isBlank() || !player.isAlive() || player.isSpectator()) return;
+        SpiritTaskRouter.clearChoices(player);
         int start = input.indexOf(text, 1);
         TextAnnotations mentions = annotations.slice(start, start + text.length());
         List<SpiritTarget> available = SpiritService.nearby(player);
@@ -129,7 +130,8 @@ public final class PsychicCommands {
         int length = SpiritNames.matchingPrefixLength(text, id.toString());
         for (TextAnnotations.Reference ref : mentions.references()) {
             if (ref.span().start() == 0 && ref.span().end() < text.length() && Character.isWhitespace(text.charAt(ref.span().end()))
-                    && ref.candidates().stream().anyMatch(candidate -> candidate.registry().equals(registry) && candidate.id().equals(id)))
+                    && ref.candidates().stream().anyMatch(candidate -> !candidate.tag()
+                            && candidate.registry().equals(registry) && candidate.id().equals(id)))
                 length = Math.max(length, ref.span().end());
         }
         return length;

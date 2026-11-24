@@ -100,7 +100,7 @@ final class SpiritAttack implements TaskExecution {
         if (this.target.isAlive()) return false;
         if (!SpiritStorage.hasItems(this.entity.stack())) return true;
         this.poseDirection = Vec3.ZERO;
-        this.returning = this.entity.flightLeg(this.strike.pursuitRange() + 2.0, () -> this.owner.getEyePosition().add(0, -0.55, 0));
+        this.returning = this.entity.returnToOwner(this.strike.pursuitRange() + 2.0);
         return false;
     }
 
