@@ -13,8 +13,9 @@ import com.iafenvoy.assistant.text.TextAnnotations;
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritTarget;
+import com.iafenvoy.psychic.config.PsychicServerConfig;
 import com.iafenvoy.psychic.data.SpiritBehavior;
-import com.iafenvoy.psychic.data.SpiritState;
+import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.spirit.SpiritService.TaskCall;
 import com.iafenvoy.psychic.task.SpiritTasks;
 import net.minecraft.core.Holder;
@@ -24,17 +25,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringUtil;
-import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import java.util.concurrent.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -67,22 +63,6 @@ public final class SpiritTaskRouter implements AutoCloseable {
             """;
     private static final Gson JSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
     private static final Map<MinecraftServer, SpiritTaskRouter> SERVERS = new IdentityHashMap<>();
-    private static final ModConfigSpec.BooleanValue ENABLED;
-    private static final ModConfigSpec.ConfigValue<String> ENDPOINT;
-    private static final ModConfigSpec.ConfigValue<String> MODEL;
-    private static final ModConfigSpec.BooleanValue KEY_REQUIRED;
-    private static final ModConfigSpec.ConfigValue<String> TOKEN_PARAMETER;
-    public static final ModConfigSpec CONFIG;
-
-    static {
-        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
-        ENABLED = builder.define("enabled", true);
-        ENDPOINT = builder.define("endpoint", "https://api.deepseek.com/chat/completions");
-        MODEL = builder.define("model", "deepseek-chat");
-        KEY_REQUIRED = builder.define("api_key_required", true);
-        TOKEN_PARAMETER = builder.define("output_token_parameter", "max_tokens");
-        CONFIG = builder.build();
-    }
 
     private final ModelGateway model;
     private final MinecraftServer server;
@@ -98,13 +78,16 @@ public final class SpiritTaskRouter implements AutoCloseable {
     }
 
     public static void start(MinecraftServer server) {
-        if (!ENABLED.get()) return;
+        PsychicServerConfig config = PsychicServerConfig.INSTANCE;
+        config.load();
+        PsychicServerConfig.Ai ai = config.ai;
+        if (!ai.enabled.getValue()) return;
         try {
-            URI endpoint = URI.create(ENDPOINT.get());
+            URI endpoint = URI.create(ai.endpoint.getValue());
             String host = Objects.toString(endpoint.getHost(), "").toLowerCase(Locale.ROOT);
             boolean deepSeek = host.equals("deepseek.com") || host.endsWith(".deepseek.com");
-            ModelSettings settings = new ModelSettings(MODEL.get(), endpoint, deepSeek, false, "", KEY_REQUIRED.get(), false,
-                    TOKEN_PARAMETER.get());
+            ModelSettings settings = new ModelSettings(ai.model.getValue(), endpoint, deepSeek, false, "", ai.apiKeyRequired.getValue(), false,
+                    ai.outputTokenParameter.getValue());
             String apiKey = Credential.resolveEnvironment("", "PSYCHIC_MODEL_API_KEY");
             if (apiKey.isEmpty() && deepSeek) apiKey = Credential.resolveEnvironment("", "DEEPSEEK_API_KEY");
             if (!settings.apiKeyRequired() || !apiKey.isEmpty())
@@ -183,7 +166,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
             return;
         }
         targets = targets.stream()
-                .filter(target -> target.state().filter(state -> SpiritService.available(player, target, state)).isPresent())
+                .filter(target -> target.identity().filter(state -> SpiritService.available(player, target, state)).isPresent())
                 .toList();
         if (targets.isEmpty()) {
             player.sendSystemMessage(Component.translatable("psychic.reply.no_target"));
@@ -219,7 +202,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
                 SpiritService.reply(player, target, local.get().execute(player, target));
                 continue;
             }
-            Optional<SpiritState> state = target.state().filter(value -> SpiritService.available(player, target, value));
+            Optional<SpiritIdentity> state = target.identity().filter(value -> SpiritService.available(player, target, value));
             if (state.isEmpty()) {
                 SpiritService.reply(player, target, Result.error("psychic.reply.access"));
                 continue;
@@ -235,12 +218,13 @@ public final class SpiritTaskRouter implements AutoCloseable {
             }
             unresolved.computeIfAbsent(tools, ignored -> new ArrayList<>()).add(new BoundTarget(target, state.get().id()));
         }
-        if (router != null && !unresolved.isEmpty()) router.submit(player, modelInput(text, annotations), words, unresolved);
+        if (router != null && !unresolved.isEmpty())
+            router.submit(player, modelInput(text, annotations), words, unresolved);
     }
 
     private void chat(ServerPlayer player, SpiritTarget target, String prompt) {
         ServerLevel level = player.level();
-        SpiritState state = target.state().filter(value -> SpiritService.available(player, target, value)).orElse(null);
+        SpiritIdentity state = target.identity().filter(value -> SpiritService.available(player, target, value)).orElse(null);
         if (state == null) {
             SpiritService.reply(player, target, Result.error("psychic.reply.access"));
             return;
@@ -279,7 +263,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
                     return;
                 SpiritTarget current = SpiritService.nearby(player).stream()
                         .filter(candidate -> !(target instanceof SpiritTarget.Fixed) || candidate.equals(target))
-                        .filter(candidate -> candidate.state().filter(live -> live.id().equals(key.spirit())
+                        .filter(candidate -> candidate.identity().filter(live -> live.id().equals(key.spirit())
                                 && SpiritService.available(player, candidate, live)).isPresent())
                         .findFirst().orElse(null);
                 if (current == null) return;
@@ -372,7 +356,8 @@ public final class SpiritTaskRouter implements AutoCloseable {
                     if (finished) this.pending.remove(playerId);
                     if (player.level() != level || level.getServer().getPlayerList().getPlayer(playerId) != player || !player.isAlive())
                         return;
-                    for (BoundTarget bound : targets) this.dispatch(player, bound, words, result, error, guesses, request.showChoices);
+                    for (BoundTarget bound : targets)
+                        this.dispatch(player, bound, words, result, error, guesses, request.showChoices);
                     if (finished && request.showChoices && !guesses.isEmpty()) this.showChoices(player, guesses);
                 })));
     }
@@ -398,7 +383,8 @@ public final class SpiritTaskRouter implements AutoCloseable {
             try {
                 ModelClient.Reply reply = this.model.complete(player, messages, offeredLookup ? allFunctions : finalFunctions,
                         512, remaining(deadline));
-                if (reply.toolCalls().size() != 1) throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
+                if (reply.toolCalls().size() != 1)
+                    throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
                 ModelClient.ToolCall call = reply.toolCalls().getFirst();
                 JsonObject arguments = JSON.fromJson(call.arguments(), JsonObject.class);
                 if (arguments == null) throw new AssistantException(AssistantException.Reason.MODEL_INVALID);
@@ -635,7 +621,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
 
     private record BoundTarget(SpiritTarget target, UUID id) {
         boolean available(ServerPlayer player) {
-            return this.target.state().filter(state -> state.id().equals(this.id)
+            return this.target.identity().filter(state -> state.id().equals(this.id)
                     && SpiritService.available(player, this.target, state)).isPresent();
         }
     }

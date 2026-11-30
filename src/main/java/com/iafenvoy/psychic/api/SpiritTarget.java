@@ -1,10 +1,17 @@
 package com.iafenvoy.psychic.api;
 
+import com.iafenvoy.psychic.attachment.BlockSpiritData;
 import com.iafenvoy.psychic.data.SpiritGrowth;
+import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.SpiritNames;
 import com.iafenvoy.psychic.data.SpiritState;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
+import com.iafenvoy.psychic.data.storage.SpiritData;
+import com.iafenvoy.psychic.data.storage.SpiritStorages;
+import com.iafenvoy.psychic.registry.PsychicAttachments;
+import com.iafenvoy.psychic.registry.PsychicDataComponents;
 import com.iafenvoy.psychic.spirit.SpiritProgression;
+import com.iafenvoy.saturn.data.storage.DataStorage;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -12,50 +19,73 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.Optional;
 
 /**
- * A server-thread handle to the object that owns a spirit's persistent state.
+ * A handle to the storage of an item or a block spirit. Write changes through this handle.
  */
 public sealed interface SpiritTarget {
-    Optional<SpiritState> state();
+    <D extends DataStorage> Optional<D> storage(Identifier id, Class<D> kind);
 
-    void state(SpiritState value);
+    void storage(Identifier id, DataStorage value);
 
-    SpiritNames names();
+    void clearStorage(Identifier id);
 
-    void names(SpiritNames value);
+    default Optional<SpiritIdentity> identity() {
+        return this.storage(SpiritStorages.IDENTITY, SpiritStorages.Identity.class).map(SpiritStorages.Identity::value);
+    }
 
-    Optional<SpiritGrowth> growth();
+    default void identity(SpiritIdentity value) {
+        this.storage(SpiritStorages.IDENTITY, new SpiritStorages.Identity(value));
+    }
 
-    void growth(SpiritGrowth value);
+    default SpiritState state() {
+        return this.storage(SpiritStorages.STATE, SpiritStorages.State.class).map(SpiritStorages.State::value)
+                .orElse(SpiritState.DEFAULT);
+    }
+
+    default void state(SpiritState value) {
+        this.storage(SpiritStorages.STATE, new SpiritStorages.State(value));
+    }
+
+    default SpiritNames names() {
+        return this.identity().map(SpiritIdentity::names).orElse(SpiritNames.EMPTY);
+    }
+
+    default void names(SpiritNames value) {
+        this.identity().ifPresent(identity -> this.identity(identity.withNames(value)));
+    }
+
+    default Optional<SpiritGrowth> growth() {
+        return this.state().growth();
+    }
+
+    default void growth(SpiritGrowth value) {
+        this.state(this.state().withGrowth(value));
+    }
 
     record Carried(ItemStack stack) implements SpiritTarget {
-        @Override
-        public Optional<SpiritState> state() {
-            return Optional.ofNullable(this.stack.get(PsychicRegistries.ITEM_SPIRIT.get()));
+        public SpiritData data() {
+            return this.stack.getOrDefault(PsychicDataComponents.SPIRIT_DATA, SpiritData.EMPTY);
         }
 
         @Override
-        public void state(SpiritState value) {
-            this.stack.set(PsychicRegistries.ITEM_SPIRIT.get(), value);
+        public <D extends DataStorage> Optional<D> storage(Identifier id, Class<D> kind) {
+            SpiritData data = this.data();
+            return data.blockType().isEmpty() ? data.get(id, kind) : Optional.empty();
         }
 
         @Override
-        public Optional<SpiritGrowth> growth() {
-            return Optional.ofNullable(this.stack.get(PsychicRegistries.ITEM_GROWTH));
+        public void storage(Identifier id, DataStorage value) {
+            SpiritData data = this.data();
+            if (data.blockType().isEmpty()) this.stack.set(PsychicDataComponents.SPIRIT_DATA, data.with(id, value));
         }
 
         @Override
-        public void growth(SpiritGrowth value) {
-            this.stack.set(PsychicRegistries.ITEM_GROWTH, value);
-        }
-
-        @Override
-        public SpiritNames names() {
-            return this.stack.getOrDefault(PsychicRegistries.ITEM_SPIRIT_NAMES, SpiritNames.EMPTY);
-        }
-
-        @Override
-        public void names(SpiritNames value) {
-            this.stack.set(PsychicRegistries.ITEM_SPIRIT_NAMES.get(), value);
+        public void clearStorage(Identifier id) {
+            SpiritData data = this.data();
+            if (data.blockType().isPresent()) return;
+            SpiritData updated = data.without(id);
+            if (updated == data) return;
+            if (updated.equals(SpiritData.EMPTY)) this.stack.remove(PsychicDataComponents.SPIRIT_DATA);
+            else this.stack.set(PsychicDataComponents.SPIRIT_DATA, updated);
         }
 
         public boolean heldBy(ServerPlayer player) {
@@ -65,37 +95,33 @@ public sealed interface SpiritTarget {
 
     record Fixed(BlockEntity blockEntity) implements SpiritTarget {
         @Override
-        public Optional<SpiritState> state() {
-            return this.blockEntity.getExistingData(PsychicRegistries.BLOCK_SPIRIT);
+        public Optional<SpiritIdentity> identity() {
+            return this.blockEntity.getExistingData(PsychicAttachments.IDENTITY);
         }
 
         @Override
-        public void state(SpiritState value) {
-            this.blockEntity.setData(PsychicRegistries.BLOCK_SPIRIT, value);
+        public void identity(SpiritIdentity value) {
+            this.blockEntity.setData(PsychicAttachments.IDENTITY, value);
+            SpiritProgression.track(this.blockEntity);
+        }
+
+        @Override
+        public <D extends DataStorage> Optional<D> storage(Identifier id, Class<D> kind) {
+            return BlockSpiritData.existing(this.blockEntity).flatMap(data -> data.storage().get(id, kind))
+                    .map(value -> kind.cast(value.copy()));
+        }
+
+        @Override
+        public void storage(Identifier id, DataStorage value) {
+            long tick = this.blockEntity.getLevel() == null ? 0 : this.blockEntity.getLevel().getGameTime();
+            BlockSpiritData.of(this.blockEntity).storage().set(id, value.copy(), tick);
             this.blockEntity.setChanged();
-            if (value.awakened()) SpiritProgression.track(this.blockEntity);
         }
 
         @Override
-        public Optional<SpiritGrowth> growth() {
-            return this.blockEntity.getExistingData(PsychicRegistries.BLOCK_GROWTH);
-        }
-
-        @Override
-        public void growth(SpiritGrowth value) {
-            this.blockEntity.setData(PsychicRegistries.BLOCK_GROWTH, value);
-            this.blockEntity.setChanged();
-        }
-
-        @Override
-        public SpiritNames names() {
-            return this.blockEntity.getExistingData(PsychicRegistries.BLOCK_SPIRIT_NAMES).orElse(SpiritNames.EMPTY);
-        }
-
-        @Override
-        public void names(SpiritNames value) {
-            this.blockEntity.setData(PsychicRegistries.BLOCK_SPIRIT_NAMES, value);
-            this.blockEntity.setChanged();
+        public void clearStorage(Identifier id) {
+            if (BlockSpiritData.existing(this.blockEntity).filter(data -> data.storage().clear(id)).isPresent())
+                this.blockEntity.setChanged();
         }
     }
 }

@@ -1,8 +1,5 @@
 {
   "item_tag": "psychic:axe",
-  "condition": {
-    "type": "psychic:always"
-  },
   "render": "psychic:axe",
   "material_search_range": 8
 }

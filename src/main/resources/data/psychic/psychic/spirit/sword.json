@@ -1,10 +1,5 @@
 {
   "item_tag": "psychic:sword",
-  "condition": {
-    "type": "psychic:progress",
-    "minimum": 1
-  },
-  "progress_event": "psychic:kill",
   "material_search_range": 8,
   "render": "psychic:sword"
 }

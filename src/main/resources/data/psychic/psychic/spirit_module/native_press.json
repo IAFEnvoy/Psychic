@@ -1,0 +1,4 @@
+{
+  "tasks": ["psychic:block_press"],
+  "abilities": ["psychic:native_press"]
+}

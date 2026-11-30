@@ -113,6 +113,7 @@ configurations {
 }
 
 dependencies {
+    implementation "curse.maven:jupiter-1072905:${jupiter_file_id}"
     implementation "curse.maven:saturn-lib-1767455:${saturn_file_id}"
     implementation jarJar("com.iafenvoy.assistant:assistant-core:" + assistantCoreVersion)
     implementation jarJar("top.theillusivec4.curios:curios-neoforge:$curios_version")
@@ -133,6 +134,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_version            : mod_version,
             assistant_core_version : assistantCoreVersion,
             saturn_version         : saturn_version,
+            jupiter_version        : jupiter_version,
     ]
     inputs.properties replaceProperties
     expand replaceProperties

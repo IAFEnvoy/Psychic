@@ -3,11 +3,11 @@ package com.iafenvoy.psychic.spirit;
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget.Carried;
+import com.iafenvoy.psychic.data.storage.SpiritStorages;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.event.SpiritAccessEvent;
 import com.iafenvoy.psychic.module.SpiritModules;
 import com.iafenvoy.psychic.module.builtin.StorageAbility;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.iafenvoy.saturn.data.storage.builtin.ContainerDataStorage;
 import com.iafenvoy.saturn.data.trigger.TriggerPayload;
 import com.iafenvoy.saturn.runtime.trigger.TriggerPublishing;
@@ -58,7 +58,7 @@ public final class SpiritStorage {
 
         ItemStack carrier = spirit.stack();
         Carried target = new Carried(carrier);
-        if (target.state().filter(state -> state.awakened() && state.ownedBy(owner)).isEmpty()
+        if (target.identity().filter(state -> state.ownedBy(owner)).isEmpty()
                 || SpiritCompanions.entity(owner, target).filter(spirit::equals).isEmpty()) return;
 
         FormulaContext formula = FormulaContext.of(owner).withCaster(spirit).withTarget(victim);
@@ -78,7 +78,7 @@ public final class SpiritStorage {
         while (drops.hasNext()) {
             ItemEntity drop = drops.next();
             ItemStack item = drop.getItem();
-            if (item.isEmpty() || item.has(PsychicRegistries.ITEM_SPIRIT) || item.has(PsychicRegistries.ITEM_STORAGE)
+            if (item.isEmpty() || new Carried(item).identity().isPresent() || hasItems(item)
                     || !item.canFitInsideContainerItems() || drop.getTarget() != null && !owner.getUUID().equals(drop.getTarget()))
                 continue;
             int accepted = insert(stored, slots, item);
@@ -99,7 +99,8 @@ public final class SpiritStorage {
     }
 
     public static boolean hasItems(ItemStack carrier) {
-        return carrier.getOrDefault(PsychicRegistries.ITEM_STORAGE, ItemContainerContents.EMPTY).getSlots() > 0;
+        return new Carried(carrier).storage(SpiritStorages.INVENTORY, SpiritStorages.Inventory.class)
+                .map(storage -> storage.value().getSlots() > 0).orElse(false);
     }
 
     static void deliver(LivingEntity owner, ItemStack carrier) {
@@ -135,12 +136,15 @@ public final class SpiritStorage {
     }
 
     private static List<ItemStack> contents(ItemStack carrier) {
-        return carrier.getOrDefault(PsychicRegistries.ITEM_STORAGE, ItemContainerContents.EMPTY).allItemsCopyStream().toList();
+        return new Carried(carrier).storage(SpiritStorages.INVENTORY, SpiritStorages.Inventory.class)
+                .map(SpiritStorages.Inventory::value).orElse(ItemContainerContents.EMPTY).allItemsCopyStream().toList();
     }
 
     private static void save(ItemStack carrier, List<ItemStack> contents) {
-        if (contents.isEmpty()) carrier.remove(PsychicRegistries.ITEM_STORAGE);
-        else carrier.set(PsychicRegistries.ITEM_STORAGE, ItemContainerContents.fromItems(contents));
+        Carried target = new Carried(carrier);
+        if (contents.isEmpty()) target.clearStorage(SpiritStorages.INVENTORY);
+        else
+            target.storage(SpiritStorages.INVENTORY, new SpiritStorages.Inventory(ItemContainerContents.fromItems(contents)));
     }
 
     private static int insert(List<ItemStack> stored, int slots, ItemStack item) {

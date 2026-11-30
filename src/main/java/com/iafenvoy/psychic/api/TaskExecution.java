@@ -74,6 +74,14 @@ public interface TaskExecution {
         return Vec3.ZERO;
     }
 
+    /**
+     * World-space direction to blend toward before work starts, including during takeoff.
+     * Zero selects the default orientation.
+     */
+    default Vec3 departurePoseDirection() {
+        return Vec3.ZERO;
+    }
+
     enum End {
         COMPLETE, CANCELLED, INTERRUPTED, INVALID, TIMED_OUT, FAILED
     }

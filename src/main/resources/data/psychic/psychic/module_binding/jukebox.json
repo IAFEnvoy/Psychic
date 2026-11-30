@@ -1,0 +1,4 @@
+{
+  "block_entity_type": "#psychic:jukebox",
+  "modules": ["psychic:status", "psychic:jukebox", "psychic:redstone_sensor"]
+}

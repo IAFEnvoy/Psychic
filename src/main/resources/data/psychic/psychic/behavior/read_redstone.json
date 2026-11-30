@@ -1,0 +1,10 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["read redstone", "红石读数", "红石信号"],
+  "tool_description": "Report the highest incoming redstone signal strength, from 0 to 15.",
+  "action": {
+    "type": "psychic:redstone_sensor",
+    "ability": "psychic:redstone_sensor"
+  }
+}

@@ -2,7 +2,6 @@ package com.iafenvoy.psychic.spirit;
 
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskExecution;
-import com.iafenvoy.psychic.data.SpiritState;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.entity.SpiritEntity.FlightLeg;
 import com.iafenvoy.psychic.entity.SpiritEntity.FlightProgress;
@@ -54,8 +53,9 @@ final class SpiritAttack implements TaskExecution {
         if (this.returning != null)
             return this.owner.isAlive() && !this.owner.isRemoved() && !this.owner.isSpectator()
                     && this.owner.level() == this.entity.level();
+        SpiritTarget.Carried spirit = new SpiritTarget.Carried(this.entity.stack());
         return SpiritService.canContinueAssist(this.owner, this.target, this.strike.pursuitRange())
-                && new SpiritTarget.Carried(this.entity.stack()).state().filter(SpiritState::autoAssist).isPresent();
+                && spirit.identity().isPresent() && spirit.state().autoAssist();
     }
 
     @Override
@@ -106,6 +106,12 @@ final class SpiritAttack implements TaskExecution {
 
     @Override
     public Vec3 poseDirection() {
-        return this.poseDirection;
+        return this.poseDirection.lengthSqr() > 0 ? this.poseDirection : this.departurePoseDirection();
+    }
+
+    @Override
+    public Vec3 departurePoseDirection() {
+        if (this.returning != null) return Vec3.ZERO;
+        return this.target.getBoundingBox().getCenter().subtract(this.entity.getBoundingBox().getCenter()).normalize();
     }
 }

@@ -1,6 +1,5 @@
 package com.iafenvoy.psychic.network;
 
-import com.iafenvoy.assistant.client.RegistryTextNames;
 import com.iafenvoy.assistant.registry.AssistantResourceKeys;
 import com.iafenvoy.assistant.text.TextAnnotationProcessor;
 import com.iafenvoy.assistant.text.TextAnnotationProcessors;
@@ -11,11 +10,8 @@ import com.iafenvoy.psychic.network.SpiritCallNetwork.Words;
 import com.iafenvoy.psychic.spirit.MaterialWords;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.locale.Language;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.EntityBlock;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -30,8 +26,9 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Set;
 
-@EventBusSubscriber(modid = Psychic.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(Dist.CLIENT)
 public final class ClientSpiritCalls {
     private static @Nullable ClientPacketListener connection;
     private static @Nullable Words syncedWords;
@@ -105,10 +102,11 @@ public final class ClientSpiritCalls {
         MaterialWords words = syncedWords == null ? MaterialWords.defaults()
                 : MaterialWords.forLanguage(locale, syncedWords.entries());
         List<TextAnnotator.Name> names = words.aliasNames();
-        names.addAll(RegistryTextNames.collect(BuiltInRegistries.ITEM, language, item -> true, Item::getDescriptionId));
-        names.addAll(RegistryTextNames.collect(BuiltInRegistries.BLOCK, language, block -> block instanceof EntityBlock, Block::getDescriptionId));
-        names.addAll(RegistryTextNames.collectTags(BuiltInRegistries.ITEM, language));
-        names.addAll(RegistryTextNames.collectTags(BuiltInRegistries.BLOCK, language));
+        ClientPacketListener listener = connection;
+        SpiritCallRegistries.collect(names, listener == null ? RegistryAccess.EMPTY : listener.registryAccess(), language,
+                listener == null ? Set.of() : listener.levels(),
+                syncedWords == null ? List.of() : syncedWords.structures(),
+                syncedWords == null ? List.of() : syncedWords.structureTags());
         return preprocessing = new Preprocessing(language, words, new TextAnnotator(names));
     }
 

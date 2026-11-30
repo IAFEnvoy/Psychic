@@ -13,21 +13,28 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 
-public record SpiritRenderProfile(Optional<Identifier> model, Transform back, Transform hover, Transform free,
+public record SpiritRenderProfile(Optional<Identifier> model, Transform back, Optional<Transform> backOpposite,
+                                  Transform hover, Transform free,
                                   Optional<Transform> work, boolean alignAttack) {
     public static final SpiritRenderProfile DEFAULT = new SpiritRenderProfile(Optional.empty(),
             new Transform(new Vec3(0, 0.34, 0.2), new Vec3(0, 180, 38), Vec3.ZERO, 0.75),
+            Optional.empty(),
             new Transform(Vec3.ZERO, new Vec3(0, 180, 40), Vec3.ZERO, 0.75),
             new Transform(Vec3.ZERO, new Vec3(0, 180, 40), Vec3.ZERO, 0.75), Optional.empty(), false);
 
     public static final Codec<SpiritRenderProfile> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Identifier.CODEC.optionalFieldOf("item_model").forGetter(SpiritRenderProfile::model),
             Transform.CODEC.optionalFieldOf("back", DEFAULT.back()).forGetter(SpiritRenderProfile::back),
+            Transform.CODEC.optionalFieldOf("back_opposite").forGetter(SpiritRenderProfile::backOpposite),
             Transform.CODEC.optionalFieldOf("hover", DEFAULT.hover()).forGetter(SpiritRenderProfile::hover),
             Transform.CODEC.optionalFieldOf("free", DEFAULT.free()).forGetter(SpiritRenderProfile::free),
             Transform.CODEC.optionalFieldOf("work").forGetter(SpiritRenderProfile::work),
             Codec.BOOL.optionalFieldOf("align_attack", false).forGetter(SpiritRenderProfile::alignAttack)
     ).apply(instance, SpiritRenderProfile::new));
+
+    Transform backForSlot(int slot) {
+        return slot % 2 == 0 ? this.back : this.backOpposite.orElse(this.back);
+    }
 
     ItemStack displayStack(ItemStack item) {
         if (item.isEmpty() || this.model.isEmpty()) return item;

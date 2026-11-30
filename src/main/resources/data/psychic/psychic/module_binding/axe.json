@@ -2,6 +2,7 @@
   "entity_type": "psychic:spirit",
   "item_tag": "psychic:axe",
   "modules": [
-    "#psychic:carried"
+    "#psychic:carried",
+    "psychic:tool_axe"
   ]
 }

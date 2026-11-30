@@ -1,6 +1,7 @@
 package com.iafenvoy.psychic.spirit;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import com.iafenvoy.assistant.model.ModelClient;
@@ -26,11 +27,7 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.Tags;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -77,7 +74,7 @@ enum SpiritRouteLookups {
 
     JsonObject query(ServerLevel level, MaterialWords words, JsonObject arguments) {
         Map<String, String> fields = new LinkedHashMap<>();
-        for (var entry : arguments.entrySet()) {
+        for (Map.Entry<String, JsonElement> entry : arguments.entrySet()) {
             if (!this.keys.contains(entry.getKey())
                     || !(entry.getValue() instanceof JsonPrimitive value) || !value.isString()
                     || value.getAsString().length() > QUERY_LIMIT)
@@ -103,8 +100,8 @@ enum SpiritRouteLookups {
     }
 
     private static JsonObject entries(HolderLookup.RegistryLookup<?> lookup, MaterialWords words, String query) {
-        var aliases = lookup.key().equals(Registries.ITEM) ? words.itemIds(query)
-                : lookup.key().equals(Registries.BLOCK) ? words.blockIds(query) : Set.<Identifier>of();
+        Set<Identifier> aliases = lookup.key().equals(Registries.ITEM) ? words.itemIds(query)
+                : lookup.key().equals(Registries.BLOCK) ? words.blockIds(query) : Set.of();
         return result(lookup.listElements().map(holder -> {
                     Identifier id = holder.key().identifier();
                     String key = switch (holder.value()) {
@@ -121,7 +118,7 @@ enum SpiritRouteLookups {
     private static <T> JsonObject tags(HolderLookup.RegistryLookup<T> lookup, MaterialWords words, String query, String member) {
         Identifier memberId = Identifier.tryParse(member);
         Holder<T> holder = member.isEmpty() || memberId == null ? null
-                : lookup.get(ResourceKey.create(ResourceKey.<T>createRegistryKey(lookup.key().identifier()), memberId)).orElse(null);
+                : lookup.get(ResourceKey.create(ResourceKey.createRegistryKey(lookup.key().identifier()), memberId)).orElse(null);
         if (!member.isEmpty() && holder == null) return error("unknown_entry");
         String name = query.startsWith("#") ? query.substring(1) : query;
         List<String> aliases = lookup.key().equals(Registries.ITEM) ? words.itemArguments(query) : List.of();
@@ -147,7 +144,8 @@ enum SpiritRouteLookups {
         String type = fields.getOrDefault("type", "");
         String input = fields.getOrDefault("input", "");
         String output = fields.getOrDefault("output", "");
-        if (query.isEmpty() && type.isEmpty() && input.isEmpty() && output.isEmpty()) return error("missing_recipe_filter");
+        if (query.isEmpty() && type.isEmpty() && input.isEmpty() && output.isEmpty())
+            return error("missing_recipe_filter");
         Identifier typeId = Identifier.tryParse(type);
         if (!type.isEmpty() && (typeId == null || !BuiltInRegistries.RECIPE_TYPE.containsKey(typeId)))
             return error("unknown_recipe_type");
@@ -162,7 +160,7 @@ enum SpiritRouteLookups {
                 .map(Map.Entry::getKey)
                 .filter(recipe -> input.isEmpty() || recipe.value().placementInfo().ingredients().stream()
                         .anyMatch(ingredient -> ingredient.items().anyMatch(inputFilter)))
-                .<JsonObject>mapMulti((recipe, accepted) -> {
+                .mapMulti((recipe, accepted) -> {
                     List<ItemStack> outputs = recipe.value().display().stream()
                             .filter(display -> display.isEnabled(level.enabledFeatures()))
                             .flatMap(display -> display.result().resolve(context, SlotDisplay.ItemStackContentsFactory.INSTANCE))
@@ -195,7 +193,7 @@ enum SpiritRouteLookups {
             results.add(stack);
         }
         data.add("outputs", results);
-        var ingredients = recipe.value().placementInfo().ingredients();
+        List<Ingredient> ingredients = recipe.value().placementInfo().ingredients();
         JsonArray inputs = new JsonArray();
         ingredients.stream().limit(9).map(SpiritRouteLookups::ingredient).forEach(inputs::add);
         data.add("ingredients", inputs);
@@ -205,7 +203,8 @@ enum SpiritRouteLookups {
 
     private static JsonObject ingredient(Ingredient ingredient) {
         JsonObject data = new JsonObject();
-        if (!ingredient.isCustom()) ingredient.getValues().unwrapKey().ifPresent(tag -> data.addProperty("tag", "#" + tag.location()));
+        if (!ingredient.isCustom())
+            ingredient.getValues().unwrapKey().ifPresent(tag -> data.addProperty("tag", "#" + tag.location()));
         data.add("items", identifiers(ingredient.items().flatMap(item -> item.unwrapKey().stream())
                 .map(ResourceKey::identifier).limit(MEMBER_LIMIT)));
         return data;
@@ -241,7 +240,7 @@ enum SpiritRouteLookups {
         JsonArray entries = new JsonArray();
         int length = 0;
         boolean truncated = false;
-        var iterator = matches.limit(RESULT_LIMIT + 1L).iterator();
+        Iterator<JsonObject> iterator = matches.limit(RESULT_LIMIT + 1L).iterator();
         while (iterator.hasNext()) {
             JsonObject entry = iterator.next();
             length += entry.toString().length();

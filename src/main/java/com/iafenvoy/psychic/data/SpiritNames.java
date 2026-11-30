@@ -2,7 +2,6 @@ package com.iafenvoy.psychic.data;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
-import com.mojang.serialization.MapCodec;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +14,6 @@ public record SpiritNames(List<String> names) {
     private static final Codec<String> NAME_CODEC = Codec.string(1, 32)
             .validate(name -> isValid(name) ? DataResult.success(name) : DataResult.error(() -> "Invalid spirit name"));
     public static final Codec<SpiritNames> LIST_CODEC = NAME_CODEC.listOf().xmap(SpiritNames::new, SpiritNames::names);
-    public static final MapCodec<SpiritNames> MAP_CODEC = LIST_CODEC.fieldOf("names");
     public static final SpiritNames EMPTY = new SpiritNames(List.of());
 
     public SpiritNames {

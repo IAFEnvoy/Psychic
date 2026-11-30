@@ -14,10 +14,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.List;
 
 @Mixin(BlockBehaviour.BlockStateBase.class)
-abstract class BlockDropsMixin {
+public abstract class BlockDropsMixin {
     @Inject(method = "getDrops", at = @At("RETURN"), cancellable = true)
     private void psychic$saveSpirit(LootParams.Builder params, CallbackInfoReturnable<List<ItemStack>> info) {
-        info.setReturnValue(BlockSpiritTransfer.drops((BlockState) (Object) this,
-                params.getOptionalParameter(LootContextParams.BLOCK_ENTITY), info.getReturnValue()));
+        if ((Object) this instanceof BlockState state)
+            info.setReturnValue(BlockSpiritTransfer.drops(state, params.getOptionalParameter(LootContextParams.BLOCK_ENTITY), info.getReturnValue()));
     }
 }

@@ -9,7 +9,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Optional;
 
 public record BlockInteractionAbility(int maxHoldTicks, int repeatIntervalTicks, Optional<BlockAction> onPress,
-                                      Optional<BlockAction> onHold, Optional<BlockAction> onRelease) implements AbilityType {
+                                      Optional<BlockAction> onHold,
+                                      Optional<BlockAction> onRelease) implements AbilityType {
     public static final int MAX_HOLD_TICKS = 600;
     public static final MapCodec<BlockInteractionAbility> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Codec.intRange(0, MAX_HOLD_TICKS).optionalFieldOf("max_hold_ticks", 0).forGetter(BlockInteractionAbility::maxHoldTicks),

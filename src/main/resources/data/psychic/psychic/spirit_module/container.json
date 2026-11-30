@@ -1,0 +1,12 @@
+{
+  "tasks": ["psychic:count_inventory", "psychic:give_inventory", "psychic:receive_inventory"],
+  "abilities": ["psychic:container"],
+  "task_mana": {
+    "psychic:give_inventory": {
+      "transfer_mana": 1
+    },
+    "psychic:receive_inventory": {
+      "transfer_mana": 1
+    }
+  }
+}

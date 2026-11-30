@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
-import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
 /**
@@ -19,7 +18,6 @@ import java.util.function.Predicate;
 public final class ScriptActions {
     private static BiFunction<Identifier, SpiritContext, SpiritAction.Result> actions =
             (_, _) -> SpiritAction.Result.error("psychic.reply.script_unavailable");
-    private static BiPredicate<Identifier, SpiritContext> conditions = (_, _) -> false;
     private static TaskCallback tasks = (_, _, _) -> true;
     private static Predicate<Identifier> hasTask = _ -> false;
     private static SlotCallback slots = (_, _, _) -> List.of();
@@ -28,11 +26,9 @@ public final class ScriptActions {
     }
 
     public static void install(BiFunction<Identifier, SpiritContext, SpiritAction.Result> action,
-                               BiPredicate<Identifier, SpiritContext> condition,
                                Predicate<Identifier> taskRegistered,
                                TaskCallback task) {
         actions = action;
-        conditions = condition;
         tasks = task;
         hasTask = taskRegistered;
     }
@@ -102,20 +98,6 @@ public final class ScriptActions {
         @Override
         public Result execute(SpiritContext context) {
             return actions.apply(this.callback, context);
-        }
-    }
-
-    public record Condition(Identifier callback) implements AttunementCondition {
-        public static final MapCodec<Condition> CODEC = Identifier.CODEC.fieldOf("callback").xmap(Condition::new, Condition::callback);
-
-        @Override
-        public MapCodec<Condition> codec() {
-            return CODEC;
-        }
-
-        @Override
-        public boolean test(SpiritContext context) {
-            return conditions.test(this.callback, context);
         }
     }
 }

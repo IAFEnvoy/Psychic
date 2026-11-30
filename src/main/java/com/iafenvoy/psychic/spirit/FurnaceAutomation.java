@@ -4,9 +4,10 @@ import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget;
+import com.iafenvoy.psychic.attachment.BlockSpiritData;
 import com.iafenvoy.psychic.data.FurnaceTrigger;
-import com.iafenvoy.psychic.data.SpiritState;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
+import com.iafenvoy.psychic.data.SpiritIdentity;
+import com.iafenvoy.psychic.data.storage.SpiritStorages;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -70,17 +71,15 @@ public final class FurnaceAutomation {
         if (SpiritService.behaviors(context.player(), context.target()).stream().noneMatch(entry ->
                 entry.key().identifier().equals(TASK) && entry.value().trigger().filter(MATERIAL_AVAILABLE::equals).isPresent()))
             return Result.error("psychic.reply.unsupported");
-        furnace.setData(PsychicRegistries.FURNACE_TRIGGER, new FurnaceTrigger(context.player().getUUID(),
-                BuiltInRegistries.BLOCK.getKey(input.container()), BuiltInRegistries.ITEM.getKey(input.item())));
-        furnace.setChanged();
+        new SpiritTarget.Fixed(furnace).storage(SpiritStorages.FURNACE_TRIGGER, new SpiritStorages.Trigger(new FurnaceTrigger(context.player().getUUID(),
+                BuiltInRegistries.BLOCK.getKey(input.container()), BuiltInRegistries.ITEM.getKey(input.item()))));
         LAST_FAILURE.remove(furnace);
         return Result.ok("psychic.furnace.rule_set", input.container().getName(), new ItemStack(input.item()).getHoverName());
     }
 
     public static Result remove(FurnaceBlockEntity furnace) {
-        if (!furnace.hasData(PsychicRegistries.FURNACE_TRIGGER)) return Result.error("psychic.furnace.rule_missing");
-        furnace.removeData(PsychicRegistries.FURNACE_TRIGGER);
-        furnace.setChanged();
+        if (trigger(furnace).isEmpty()) return Result.error("psychic.furnace.rule_missing");
+        new SpiritTarget.Fixed(furnace).clearStorage(SpiritStorages.FURNACE_TRIGGER);
         LAST_FAILURE.remove(furnace);
         return Result.ok("psychic.furnace.rule_removed");
     }
@@ -93,19 +92,24 @@ public final class FurnaceAutomation {
                 : BulkSmelting.start(context, furnace, input.item(), input.container());
     }
 
+    private static Optional<FurnaceTrigger> trigger(FurnaceBlockEntity furnace) {
+        return new SpiritTarget.Fixed(furnace).storage(SpiritStorages.FURNACE_TRIGGER, SpiritStorages.Trigger.class)
+                .map(SpiritStorages.Trigger::value);
+    }
+
     static boolean stillMatches(SpiritContext context, FurnaceBlockEntity furnace) {
-        return furnace.getExistingData(PsychicRegistries.FURNACE_TRIGGER).filter(rule ->
+        return trigger(furnace).filter(rule ->
                 rule.requester().equals(context.player().getUUID()) && rule.arguments().equals(context.arguments())).isPresent();
     }
 
     public static void tick(ServerLevel level, FurnaceBlockEntity furnace) {
         if ((level.getGameTime() + furnace.getBlockPos().hashCode()) % 20 != 0 || furnace.isRemoved()) return;
-        FurnaceTrigger rule = furnace.getExistingData(PsychicRegistries.FURNACE_TRIGGER).orElse(null);
-        if (rule == null || furnace.hasData(PsychicRegistries.FURNACE_LOAD) || furnace.hasData(PsychicRegistries.FURNACE_BULK_TASK))
+        FurnaceTrigger rule = trigger(furnace).orElse(null);
+        if (rule == null || BlockSpiritData.existing(furnace).filter(BlockSpiritData::hasSmeltingTask).isPresent())
             return;
         SpiritTarget.Fixed target = new SpiritTarget.Fixed(furnace);
-        SpiritState state = target.state().orElse(null);
-        if (state == null || !state.awakened() || FurnaceWork.busy(furnace, state)) return;
+        SpiritIdentity state = target.identity().orElse(null);
+        if (state == null || FurnaceWork.busy(furnace)) return;
         if (!state.ownedBy(rule.requester()) || !(level.getPlayerByUUID(rule.requester()) instanceof ServerPlayer player))
             return;
         Result result = SpiritService.executeFixedTrigger(player, target, TASK, MATERIAL_AVAILABLE, rule.arguments());

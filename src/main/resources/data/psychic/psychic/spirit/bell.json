@@ -1,5 +1,4 @@
 {
   "block_entity_tag": "psychic:bell",
-  "address_aliases": ["钟", "bell"],
-  "condition": {"type": "psychic:always"}
+  "address_aliases": ["钟", "bell"]
 }

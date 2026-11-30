@@ -1,0 +1,5 @@
+{
+  "type": "psychic:tool_use",
+  "item_abilities": ["axe_strip", "axe_scrape", "axe_wax_off"],
+  "hidden": true
+}

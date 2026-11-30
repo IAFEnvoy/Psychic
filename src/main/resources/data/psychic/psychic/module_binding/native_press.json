@@ -1,0 +1,4 @@
+{
+  "block_entity_type": "#psychic:native_press",
+  "modules": ["psychic:status", "psychic:native_press", "psychic:redstone_sensor"]
+}

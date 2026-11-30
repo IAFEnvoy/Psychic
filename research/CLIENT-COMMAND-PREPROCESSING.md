@@ -15,13 +15,13 @@ flowchart LR
     F --> G
 ```
 
-客户端从当前语言、资源包和已同步的注册表建立名称索引。游戏语言、资源包、连接的注册表或宿主词表变化时重建相应的索引。第一版识别物品、容器方块和数量表达。客户端只在区间内标注自己识别出的内容，保留原句的词序、否定、条件和未知词。名称相同但对应多个 ID 时提交候选，服务端按 Task 参数类型和当前对象收窄。仍有歧义时提示玩家指定对象或使用 ID。
+客户端从当前语言、资源包和已同步的注册表建立名称索引。游戏语言、资源包、连接的注册表或宿主词表变化时重建相应的索引。原版同步群系、附魔等动态注册表及维度 ID，Psychic 另外同步结构与结构 Tag 的 ID。客户端只在区间内标注自己识别出的内容，保留原句的词序、否定、条件和未知词。名称相同但对应多个 ID 时提交候选，服务端按 Task 参数类型和当前对象收窄。仍有歧义时提示玩家指定对象或使用 ID。
 
 ## Assistant Core 的客户端预处理接口
 
 Assistant Core 提供可由宿主在发送前直接调用的文本标注器。输入是原文和宿主提供的名称来源、数量规则，输出是原文及带区间的标注。通用实现负责保留归一化到原文的区间映射、在同一位置优先匹配最长名称、归并同名候选，以及为标注提供公共 `StreamCodec`。未命中的片段留在原文。现有 `LexicalIndex` 的归一化只返回处理后的字符串，区间映射需要单独实现。
 
-Assistant Core 的 Minecraft 客户端适配用注册表和当前 `Language` 提供物品、方块名称及翻译键。宿主选择要纳入的条目，也可以追加词表。名称索引只在客户端构建，标注数据结构和 Codec 供两端使用，专服解码时无需加载客户端类或语言文件。
+Assistant Core 的 Minecraft 客户端适配用注册表和当前 `Language` 提供条目名称及翻译键。宿主选择名称来源并为条目提供一个或多个翻译键，也可以追加词表。名称索引只在客户端构建，标注数据结构和 Codec 供两端使用，专服解码时无需加载客户端类或语言文件。Psychic 支持的注册表和译名约定见[扩展指南](../docs/extensions.md)。
 
 Psychic 在发送指令前调用标注器，从 `material_language` 提供口语别名和数量规则，例如「一组」按词表解释为 64。Psychic 管理发送时机、协议协商和伙伴主名、别名的匹配规则。服务端用标注辅助确定句首指向的伙伴，并解释条件、数量和材料在 Task 里的用途。
 
@@ -29,7 +29,7 @@ System 可在自然语言发送入口复用名称索引和区间标注。现有 
 
 ### 注册处理器
 
-其他模组可以用自己的命名空间创建 `DeferredRegister<TextAnnotationProcessor>`，注册表键为 `AssistantResourceKeys.ANNOTATION_PROCESSOR`，再把它绑定到模组事件总线。处理器收到作用域、原文和客户端语言。Psychic 的作用域为 `psychic:spirit_call`，内置物品、方块和数量标注由 `psychic:materials` 处理器提供。
+其他模组可以用自己的命名空间创建 `DeferredRegister<TextAnnotationProcessor>`，注册表键为 `AssistantResourceKeys.ANNOTATION_PROCESSOR`，再把它绑定到模组事件总线。处理器收到作用域、原文和客户端语言。Psychic 的作用域为 `psychic:spirit_call`，内置注册表和数量标注由 `psychic:materials` 处理器提供。
 
 ```java
 private static final DeferredRegister<TextAnnotationProcessor> PROCESSORS =
@@ -97,7 +97,7 @@ NeoForge 协商频道版本。每条请求包含连接内递增的请求 ID、�
 
 ## 数据包与兼容
 
-- 物品或容器的显示名取自客户端资源包。`material_language` 由服务端数据包管理，定义口语别名、计量单位和固定数量。服务端在登录和数据包同步时通过 `psychic:material_words` 发送词表。
+- 注册表显示名取自客户端资源包。`material_language` 由服务端数据包管理，定义口语别名、计量单位和固定数量。服务端在登录和数据包同步时通过 `psychic:material_words` 发送词表和结构 ID。
 - Psychic 指令统一走专用包，继续接受明确的注册表 ID、数字和服务端数据包别名。服务端限流，经过 NeoForge 的聊天取消钩子，再执行伙伴和 Task 权限检查。
 - 普通聊天走原版通道。客户端只在远端声明支持 `psychic:spirit_call` 时拦截指令。
 

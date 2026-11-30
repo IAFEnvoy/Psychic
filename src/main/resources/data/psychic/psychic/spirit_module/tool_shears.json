@@ -1,0 +1,14 @@
+{
+  "tasks": ["psychic:trim", "psychic:shear"],
+  "abilities": ["psychic:tool_shears", "psychic:shearing"],
+  "task_mana": {
+    "psychic:trim": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    },
+    "psychic:shear": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    }
+  }
+}

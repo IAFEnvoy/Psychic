@@ -1,0 +1,19 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["give me", "给我"],
+  "tool_description": "Give the owner the exact requested amount from this container. Arguments: quantity followed by an item ID or #item_tag.",
+  "arguments": true,
+  "growth": {
+    "experience_per_result": 1
+  },
+  "examples": {
+    "zh_cn": ["给我 4 个铁锭"],
+    "en_us": ["give me 4 minecraft:iron_ingot"]
+  },
+  "action": {
+    "type": "psychic:container",
+    "ability": "psychic:container",
+    "mode": "give"
+  }
+}

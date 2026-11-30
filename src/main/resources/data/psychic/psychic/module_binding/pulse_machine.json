@@ -1,0 +1,4 @@
+{
+  "block_entity_type": "#psychic:pulse_machine",
+  "modules": ["psychic:status", "psychic:block_pulse", "psychic:container", "psychic:redstone_sensor"]
+}

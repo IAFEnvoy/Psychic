@@ -1,6 +1,6 @@
 package com.iafenvoy.psychic.entity;
 
-import com.iafenvoy.psychic.registry.PsychicRegistries;
+import com.iafenvoy.psychic.registry.PsychicEntityTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -41,7 +41,7 @@ public final class MaterialTransferEntity extends Entity implements ItemSupplier
     }
 
     public static @Nullable MaterialTransferEntity spawn(ServerLevel level, ItemStack stack, Vec3 from, Vec3 to) {
-        MaterialTransferEntity entity = new MaterialTransferEntity(PsychicRegistries.MATERIAL_TRANSFER.get(), level);
+        MaterialTransferEntity entity = new MaterialTransferEntity(PsychicEntityTypes.MATERIAL_TRANSFER.get(), level);
         entity.start = from;
         entity.end = to;
         entity.duration = duration(from, to);

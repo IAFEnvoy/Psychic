@@ -1,0 +1,9 @@
+{
+  "type": "active",
+  "target_types": ["carried"],
+  "commands": ["scrape copper", "刮锈", "刮铜锈"],
+  "tool_description": "Scrape one oxidation stage off the unwaxed copper block the owner is looking at.",
+  "requires": ["psychic:flight"],
+  "growth": {"experience_per_result": 1},
+  "action": {"type": "psychic:tool_use", "ability": "psychic:tool_axe", "item_ability": "axe_scrape"}
+}

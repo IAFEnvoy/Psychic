@@ -1,0 +1,19 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["store", "存入", "收下"],
+  "tool_description": "Store the exact requested amount from the owner's inventory in this container. Arguments: quantity followed by an item ID or #item_tag.",
+  "arguments": true,
+  "growth": {
+    "experience_per_result": 1
+  },
+  "examples": {
+    "zh_cn": ["存入 4 个铁锭"],
+    "en_us": ["store 4 minecraft:iron_ingot"]
+  },
+  "action": {
+    "type": "psychic:container",
+    "ability": "psychic:container",
+    "mode": "receive"
+  }
+}

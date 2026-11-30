@@ -20,11 +20,7 @@ import org.jspecify.annotations.NonNull;
 import snownee.jade.api.*;
 import snownee.jade.api.config.IPluginConfig;
 import snownee.jade.api.theme.IThemeHelper;
-import snownee.jade.api.ui.BoxStyle;
-import snownee.jade.api.ui.IDisplayHelper;
-import snownee.jade.api.ui.JadeUI;
-import snownee.jade.api.ui.ProgressStyle;
-import snownee.jade.api.ui.ResizeableElement;
+import snownee.jade.api.ui.*;
 import snownee.jade.api.view.ProgressView;
 
 import java.util.Locale;
@@ -114,7 +110,7 @@ final class PsychicJadeClient {
         }
 
         @Override
-        public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             this.bar.setX(this.getX());
             this.bar.setY(this.getY());
             this.bar.extractRenderState(graphics, mouseX, mouseY, partialTick);

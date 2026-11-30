@@ -1,5 +1,6 @@
 {
   "type": "psychic:strike",
   "damage": 4,
+  "pursuit_range": 32,
   "hidden": true
 }

@@ -4,9 +4,8 @@ import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskExecution;
-import com.iafenvoy.psychic.data.SpiritState;
+import com.iafenvoy.psychic.attachment.BlockSpiritData;
 import com.iafenvoy.psychic.entity.MaterialTransferEntity;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.iafenvoy.psychic.spirit.FurnaceWork.PendingLoad;
 import com.iafenvoy.psychic.spirit.MaterialSources.Plan;
 import com.iafenvoy.psychic.task.SpiritTasks;
@@ -64,8 +63,8 @@ public final class BulkSmelting implements TaskExecution {
     }
 
     static Result start(SpiritContext context, FurnaceBlockEntity furnace, Item item, @Nullable Block container) {
-        if (FurnaceWork.busy(furnace, context.target().state().orElseThrow())
-                || furnace.hasData(PsychicRegistries.FURNACE_LOAD) || furnace.hasData(PsychicRegistries.FURNACE_BULK_TASK))
+        if (FurnaceWork.busy(furnace)
+                || BlockSpiritData.existing(furnace).filter(BlockSpiritData::hasSmeltingTask).isPresent())
             return Result.error("psychic.furnace.busy");
 
         Identifier id = context.task().orElseThrow().id();
@@ -73,14 +72,17 @@ public final class BulkSmelting implements TaskExecution {
         if (container != null && work.planIngredients() == null) return Result.ok("psychic.reply.awake");
         if (!furnace.getItem(FurnaceWork.OUTPUT).isEmpty()) return Result.error("psychic.furnace.output");
         if (!SpiritTasks.submit(context, work)) return Result.error("psychic.furnace.busy");
-        furnace.setData(PsychicRegistries.FURNACE_BULK_TASK, id);
+        BlockSpiritData.of(furnace).bulkSmeltingTask(id);
         return Result.ok("psychic.furnace.bulk_started");
     }
 
     public static boolean cancel(BlockEntity block) {
-        Optional<Identifier> id = block.getExistingData(PsychicRegistries.FURNACE_BULK_TASK);
-        id.ifPresent(task -> block.getData(PsychicRegistries.BLOCK_TASKS).cancel(task));
-        return id.isPresent();
+        return BlockSpiritData.existing(block).map(runtime -> {
+            Identifier id = runtime.bulkSmeltingTask().orElse(null);
+            if (id == null) return false;
+            runtime.scheduler().cancel(id);
+            return true;
+        }).orElse(false);
     }
 
     @Override
@@ -117,10 +119,9 @@ public final class BulkSmelting implements TaskExecution {
                     current.count());
             return !result.success() && this.finish(result);
         }
-        SpiritState state = this.target.state().orElseThrow();
-        if (state.order().isPresent()) {
+        if (FurnaceWork.order(this.target).isPresent()) {
             if (FurnaceWork.hasHeat(this.context.player().level(), this.furnace)) return false;
-            this.target.state(state.ordered(null));
+            FurnaceWork.clearOrder(this.target);
             return this.finish(Result.error("psychic.furnace.fuel"));
         }
         if (!this.hasExpectedOutput(current.output())) return this.finish(Result.error("psychic.furnace.changed"));
@@ -141,7 +142,7 @@ public final class BulkSmelting implements TaskExecution {
 
     private boolean prepare() {
         if (this.container != null && !FurnaceAutomation.stillMatches(this.context, this.furnace)) return true;
-        if (FurnaceWork.busy(this.furnace, this.target.state().orElseThrow()))
+        if (FurnaceWork.busy(this.furnace))
             return this.finish(Result.error("psychic.furnace.busy"));
         if (!this.furnace.getItem(FurnaceWork.OUTPUT).isEmpty())
             return this.finish(Result.error("psychic.furnace.output"));
@@ -203,11 +204,11 @@ public final class BulkSmelting implements TaskExecution {
 
     @Override
     public void stopped(End reason) {
-        this.furnace.removeData(PsychicRegistries.FURNACE_BULK_TASK);
+        BlockSpiritData.of(this.furnace).bulkSmeltingTask(null);
         if (this.loading != null) this.loading.animations().forEach(MaterialTransferEntity::discard);
         if (this.returning != null) this.returning.discard();
         if (reason != End.COMPLETE && this.batch != null && this.loading == null)
-            this.target.state().filter(state -> state.order().isPresent()).ifPresent(state -> this.target.state(state.ordered(null)));
+            FurnaceWork.clearOrder(this.target);
         if (reason == End.TIMED_OUT) this.finish(Result.error("psychic.task.timed_out"));
     }
 
@@ -216,7 +217,7 @@ public final class BulkSmelting implements TaskExecution {
         if (this.returnAt != 0)
             return Optional.of(Component.translatable("psychic.task.smelt.returning", this.returned));
         if (this.loading != null) return Optional.of(Component.translatable("psychic.task.smelt.loading"));
-        return this.target.state().flatMap(SpiritState::order)
+        return FurnaceWork.order(this.target)
                 .map(order -> Component.translatable("psychic.task.smelt.cooking", order.produced(), order.remaining()));
     }
 

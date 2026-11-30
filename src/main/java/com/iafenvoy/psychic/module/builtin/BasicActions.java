@@ -75,7 +75,7 @@ public final class BasicActions {
         }
 
         private Result describe(SpiritContext context) {
-            SpiritState state = context.target().state().orElseThrow();
+            SpiritState state = context.target().state();
             Optional<TaskScheduler.Snapshot> work = SpiritTasks.foreground(context);
             if (work.isPresent()) {
                 TaskScheduler.Snapshot snapshot = work.get();
@@ -91,6 +91,8 @@ public final class BasicActions {
                                 ? "psychic.furnace.lit" : "psychic.furnace.unlit"));
             }
             if (context.target() instanceof SpiritTarget.Fixed) return Result.ok("psychic.reply.awake");
+            if (context.entity().filter(SpiritEntity::isRestingFlight).isPresent())
+                return Result.ok("psychic.growth.waiting_for_mana");
             return Result.ok("psychic.reply.pose." + state.pose().getSerializedName());
         }
     }
@@ -303,9 +305,8 @@ public final class BasicActions {
             )
                     && blockEntity instanceof FurnaceBlockEntity furnace && FurnaceWork.cancelLoad(furnace))
                 return Result.ok("psychic.furnace.load_cancelled");
-            SpiritState state = context.target().state().orElseThrow();
-            if (state.order().isEmpty()) return Result.error("psychic.reply.no_order");
-            context.target().state(state.ordered(null));
+            if (FurnaceWork.order(context.target()).isEmpty()) return Result.error("psychic.reply.no_order");
+            FurnaceWork.clearOrder(context.target());
             return Result.ok("psychic.furnace.cancelled");
         }
     }

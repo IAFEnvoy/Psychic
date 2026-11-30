@@ -9,6 +9,9 @@
     "SpiritBlockGrowthMixin",
     "FurnaceAccessor"
   ],
+  "client": [
+    "client.AvatarRendererInvoker"
+  ],
   "injectors": {
     "defaultRequire": 1
   },

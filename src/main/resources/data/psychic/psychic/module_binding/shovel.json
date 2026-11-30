@@ -1,0 +1,5 @@
+{
+  "entity_type": "psychic:spirit",
+  "item_tag": "psychic:shovel",
+  "modules": ["#psychic:carried", "psychic:tool_shovel"]
+}

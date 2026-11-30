@@ -1,0 +1,9 @@
+{
+  "tasks": ["psychic:block_pulse"],
+  "abilities": ["psychic:block_pulse"],
+  "task_mana": {
+    "psychic:block_pulse": {
+      "instant_mana": 2
+    }
+  }
+}

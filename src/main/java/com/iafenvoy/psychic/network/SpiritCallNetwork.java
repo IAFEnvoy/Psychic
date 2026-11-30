@@ -8,7 +8,7 @@ import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import com.iafenvoy.psychic.spirit.MaterialWords;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -18,9 +18,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.player.ChatVisiblity;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.CommonHooks;
@@ -34,7 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-@EventBusSubscriber(modid = Psychic.MOD_ID)
+@EventBusSubscriber
 public final class SpiritCallNetwork {
     private static final Map<ServerGamePacketListenerImpl, Calls> CALLS = new WeakHashMap<>();
 
@@ -43,7 +43,7 @@ public final class SpiritCallNetwork {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("3").optional()
+        event.registrar("4").optional()
                 .playToClient(Words.TYPE, Words.CODEC)
                 .playToServer(Request.TYPE, Request.CODEC, (request, context) -> {
                     if (context.player() instanceof ServerPlayer player) accept(player, request);
@@ -55,8 +55,11 @@ public final class SpiritCallNetwork {
         List<ServerPlayer> players = event.getRelevantPlayers()
                 .filter(player -> NetworkRegistry.hasChannel(player.connection, Words.TYPE.id())).toList();
         if (players.isEmpty()) return;
-        Registry<MaterialLanguage> registry = event.getPlayerList().getServer().registryAccess().lookupOrThrow(PsychicResourceKeys.MATERIAL_LANGUAGE);
-        Words words = new Words(MaterialWords.snapshot(registry));
+        RegistryAccess.Frozen access = event.getPlayerList().getServer().registryAccess();
+        Registry<MaterialLanguage> registry = access.lookupOrThrow(PsychicResourceKeys.MATERIAL_LANGUAGE);
+        Registry<Structure> structures = access.lookupOrThrow(Registries.STRUCTURE);
+        Words words = new Words(MaterialWords.snapshot(registry), structures.keySet().stream().sorted().toList(),
+                structures.getTags().filter(tag -> tag.size() > 0).map(tag -> tag.key().location()).sorted().toList());
         players.forEach(player -> PacketDistributor.sendToPlayer(player, words));
     }
 
@@ -73,11 +76,13 @@ public final class SpiritCallNetwork {
         if (!calls.accept(request.id(), player.level().getServer().getTickCount())) return;
         if (!request.annotations().validFor(text)) return;
         TextAnnotations annotations = new TextAnnotations(request.annotations().values().stream()
-                .<TextAnnotations.Annotation>mapMulti((value, accepted) -> {
+                .<TextAnnotations.AnnotationInstance>mapMulti((value, accepted) -> {
                     switch (value) {
                         case TextAnnotations.Reference reference -> {
-                            var candidates = reference.candidates().stream().filter(SpiritCallNetwork::exists).toList();
-                            if (!candidates.isEmpty()) accepted.accept(new TextAnnotations.Reference(reference.span(), candidates));
+                            List<TextAnnotations.Candidate> candidates = reference.candidates().stream()
+                                    .filter(candidate -> SpiritCallRegistries.exists(player.level(), candidate)).toList();
+                            if (!candidates.isEmpty())
+                                accepted.accept(new TextAnnotations.Reference(reference.span(), candidates));
                         }
                         case TextAnnotations.Quantity quantity -> {
                             if (quantity.value() <= 64) accepted.accept(quantity);
@@ -88,18 +93,6 @@ public final class SpiritCallNetwork {
         player.resetLastActionTime();
         CommonHooks.getServerChatSubmittedDecorator().decorate(player, Component.literal(text));
         PsychicCommands.chat(player, text, annotations);
-    }
-
-    private static boolean exists(TextAnnotations.Candidate candidate) {
-        if (candidate.registry().equals(Registries.ITEM.identifier()))
-            return exists(BuiltInRegistries.ITEM, candidate);
-        return candidate.registry().equals(Registries.BLOCK.identifier()) && exists(BuiltInRegistries.BLOCK, candidate);
-    }
-
-    private static <T> boolean exists(Registry<T> registry, TextAnnotations.Candidate candidate) {
-        return candidate.tag()
-                ? registry.get(TagKey.create(registry.key(), candidate.id())).filter(set -> set.size() > 0).isPresent()
-                : registry.containsKey(candidate.id());
     }
 
     private static final class Calls {
@@ -133,10 +126,14 @@ public final class SpiritCallNetwork {
         }
     }
 
-    record Words(Map<Identifier, MaterialLanguage> entries) implements CustomPacketPayload {
+    record Words(Map<Identifier, MaterialLanguage> entries, List<Identifier> structures,
+                 List<Identifier> structureTags) implements CustomPacketPayload {
         static final Type<Words> TYPE = new Type<>(Psychic.id("material_words"));
-        private static final StreamCodec<RegistryFriendlyByteBuf, Words> CODEC = ByteBufCodecs.fromCodec(
-                Codec.unboundedMap(Identifier.CODEC, MaterialLanguage.CODEC)).map(Words::new, Words::entries).cast();
+        private static final StreamCodec<RegistryFriendlyByteBuf, Words> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(Codec.unboundedMap(Identifier.CODEC, MaterialLanguage.CODEC)), Words::entries,
+                Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), Words::structures,
+                Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), Words::structureTags,
+                Words::new);
 
         @Override
         public @NonNull Type<Words> type() {

@@ -8,13 +8,12 @@ import com.iafenvoy.psychic.api.TaskPolicy;
 import com.iafenvoy.psychic.data.SpiritBehavior;
 import com.iafenvoy.psychic.data.SpiritModule;
 import com.iafenvoy.psychic.data.SpiritModuleBinding;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
+import com.iafenvoy.psychic.registry.PsychicEntityTypes;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import com.iafenvoy.saturn.data.ability.Ability;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
@@ -33,19 +32,17 @@ public final class SpiritModules {
     public static List<Holder<SpiritModule>> forTarget(ServerLevel level, SpiritTarget target) {
         return switch (target) {
             case SpiritTarget.Carried carried ->
-                    forEntityType(level, PsychicRegistries.SPIRIT_ENTITY.get(), carried.stack());
-            case SpiritTarget.Fixed fixed -> forBlockEntityType(level, fixed.blockEntity().getType());
+                    forEntityType(level, PsychicEntityTypes.SPIRIT_ENTITY, carried.stack());
+            case SpiritTarget.Fixed fixed -> forBlockEntityType(level, fixed.blockEntity().typeHolder());
         };
     }
 
-    public static List<Holder<SpiritModule>> forEntityType(ServerLevel level, EntityType<?> type, ItemStack stack) {
-        Holder<EntityType<?>> holder = BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type);
-        return bound(level, binding -> binding.matchesEntity(holder, stack));
+    public static List<Holder<SpiritModule>> forEntityType(ServerLevel level, Holder<EntityType<?>> type, ItemStack stack) {
+        return bound(level, binding -> binding.matchesEntity(type, stack));
     }
 
-    public static List<Holder<SpiritModule>> forBlockEntityType(ServerLevel level, BlockEntityType<?> type) {
-        Holder<BlockEntityType<?>> holder = BuiltInRegistries.BLOCK_ENTITY_TYPE.wrapAsHolder(type);
-        return bound(level, binding -> binding.matchesBlockEntity(holder));
+    public static List<Holder<SpiritModule>> forBlockEntityType(ServerLevel level, Holder<BlockEntityType<?>> type) {
+        return bound(level, binding -> binding.matchesBlockEntity(type));
     }
 
     public static TaskMana taskMana(ServerLevel level, SpiritTarget target, Identifier task) {

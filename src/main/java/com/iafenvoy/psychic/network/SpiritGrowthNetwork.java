@@ -3,7 +3,7 @@ package com.iafenvoy.psychic.network;
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.command.PsychicCommands;
-import com.iafenvoy.psychic.data.SpiritState;
+import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.spirit.SpiritProgression;
 import com.iafenvoy.psychic.spirit.SpiritService;
 import net.minecraft.core.UUIDUtil;
@@ -24,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-@EventBusSubscriber(modid = Psychic.MOD_ID)
+@EventBusSubscriber
 public final class SpiritGrowthNetwork {
     private static final Map<ServerPlayer, Update> LAST = new WeakHashMap<>();
     private static final Update EMPTY = new Update(Optional.empty(), List.of());
@@ -49,7 +49,7 @@ public final class SpiritGrowthNetwork {
     private static Update snapshot(ServerPlayer player) {
         List<SpiritTarget> targets = SpiritService.nearby(player);
         Optional<SpiritTarget> selected = PsychicCommands.selected(player, targets);
-        Optional<UUID> id = selected.flatMap(SpiritTarget::state).map(SpiritState::id);
+        Optional<UUID> id = selected.flatMap(SpiritTarget::identity).map(SpiritIdentity::id);
         List<Entry> entries = targets.stream().filter(target -> target instanceof SpiritTarget.Carried || selected.filter(target::equals).isPresent())
                 .map(target -> entry(player, target)).filter(Objects::nonNull).limit(64).toList();
         return new Update(id, entries);
@@ -57,7 +57,7 @@ public final class SpiritGrowthNetwork {
 
     private static @Nullable Entry entry(ServerPlayer player, SpiritTarget target) {
         SpiritProgression.View view = SpiritProgression.view(player.level(), target);
-        return view == null ? null : new Entry(target.state().orElseThrow().id(), SpiritService.name(target),
+        return view == null ? null : new Entry(target.identity().orElseThrow().id(), SpiritService.name(target),
                 view.rank(), view.mana(), view.capacity(), view.experience(), view.next());
     }
 

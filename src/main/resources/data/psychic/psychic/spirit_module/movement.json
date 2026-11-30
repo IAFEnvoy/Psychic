@@ -4,6 +4,10 @@
     "psychic:hover",
     "psychic:free"
   ],
+  "task_mana": {
+    "psychic:hover": {"mana_per_second": 0.5, "minimum_mana": 5},
+    "psychic:free": {"mana_per_second": 1, "minimum_mana": 5}
+  },
   "trigger_words": {
     "psychic:back": [
       "back_action"

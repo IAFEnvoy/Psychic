@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(BlockEntity.class)
-abstract class BlockEntityPlacementMixin {
+public abstract class BlockEntityPlacementMixin {
     @Inject(method = "applyComponentsFromItemStack", at = @At("TAIL"))
     private void psychic$restoreSpirit(ItemStack stack, CallbackInfo info) {
         BlockSpiritTransfer.restore((BlockEntity) (Object) this, stack);

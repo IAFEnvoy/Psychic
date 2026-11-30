@@ -8,16 +8,13 @@ import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskPolicy;
-import com.iafenvoy.psychic.data.SpiritBehavior;
-import com.iafenvoy.psychic.data.SpiritDefinition;
-import com.iafenvoy.psychic.data.SpiritFlight;
-import com.iafenvoy.psychic.data.SpiritState;
+import com.iafenvoy.psychic.attachment.LivingSpiritData;
+import com.iafenvoy.psychic.data.*;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.event.SpiritAccessEvent;
 import com.iafenvoy.psychic.module.SpiritModules;
 import com.iafenvoy.psychic.module.builtin.BasicActions;
 import com.iafenvoy.psychic.module.builtin.StrikeAbility;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import com.iafenvoy.psychic.task.SpiritTasks;
 import com.iafenvoy.saturn.data.ability.Ability;
@@ -54,14 +51,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
 public final class SpiritService {
     private static final double ASSIST_RANGE = 6;
-    public static final Identifier KILL = Psychic.id("kill");
-    public static final Identifier MINE = Psychic.id("mine");
-    public static final Identifier SMELT = Psychic.id("smelt");
     public static final Identifier HIT = Psychic.id("hit");
     public static final Identifier HURT = Psychic.id("hurt");
     private static final Identifier AWAKEN = Psychic.id("awaken");
@@ -72,63 +67,79 @@ public final class SpiritService {
 
     public static Optional<Holder.Reference<SpiritDefinition>> definition(ServerLevel level, SpiritTarget target) {
         Registry<SpiritDefinition> definitions = level.registryAccess().lookupOrThrow(PsychicResourceKeys.SPIRIT);
-        Optional<Identifier> bound = target.state().flatMap(SpiritState::definition);
+        Optional<Identifier> bound = target.identity().map(SpiritIdentity::definition);
         return bound.map(identifier -> definitions.get(identifier).filter(entry -> entry.value().matches(target))).orElseGet(() -> definitions.listElements().filter(entry -> entry.value().matches(target))
                 .min(Comparator.<Holder.Reference<SpiritDefinition>>comparingInt(entry -> entry.value().priority())
                         .reversed().thenComparing(entry -> entry.key().identifier().toString())));
     }
 
-    public static void progress(ServerLevel level, SpiritTarget target, LivingEntity actor, Identifier event) {
-        progress(level, target, Optional.of(EntityReference.of(actor)), event);
-    }
-
-    static void progress(ServerLevel level, SpiritTarget target, Optional<EntityReference<LivingEntity>> owner, Identifier event) {
-        SpiritState current = target.state().orElse(null);
-        if (current != null && (current.awakened() || target instanceof SpiritTarget.Fixed && !current.owner().equals(owner)))
-            return;
-        if (definition(level, target).flatMap(entry -> entry.value().progressEvent()).filter(event::equals).isEmpty())
-            return;
-        if (current == null || !current.owner().equals(owner)) current = SpiritState.dormant().withOwner(owner);
-        target.state(current.advance());
-    }
-
-    public static Result awaken(ServerPlayer player, SpiritTarget target) {
-        Holder.Reference<SpiritDefinition> definition = definition(player.level(), target).orElse(null);
-        if (!player.isAlive() || player.isSpectator()) return Result.error("psychic.reply.access");
-        if (definition == null) return Result.error("psychic.reply.unsupported");
-        SpiritState previous = target.state().orElse(null);
-        if (previous != null && previous.awakened()) {
-            if (!available(player, target, previous)) return Result.error("psychic.reply.access");
-            player.setData(PsychicRegistries.SELECTION, Optional.of(previous.id()));
+    public static Result forceAwaken(ServerPlayer player, SpiritTarget target) {
+        if (target instanceof SpiritTarget.Fixed(BlockEntity blockEntity) && !reachable(player, blockEntity)
+                || target instanceof SpiritTarget.Carried carried && !carried.heldBy(player))
+            return Result.error("psychic.reply.access");
+        SpiritIdentity existing = target.identity().orElse(null);
+        if (existing != null) {
+            if (!available(player, target, existing)) return Result.error("psychic.reply.access");
+            LivingSpiritData.of(player).select(existing.id());
             return Result.ok("psychic.reply.selected", name(target));
         }
-        SpiritContext context = new SpiritContext(player, target, "", Optional.empty());
-        if (target instanceof SpiritTarget.Fixed(BlockEntity blockEntity) && !reachable(player, blockEntity)
-                || target instanceof SpiritTarget.Carried carried && !carried.heldBy(player)
-                || NeoForge.EVENT_BUS.post(new SpiritAccessEvent(context, AWAKEN)).isCanceled()) {
-            return Result.error("psychic.reply.access");
+        Result result = awaken(player.level(), target, player, true);
+        if (result.success()) {
+            target.identity().ifPresent(identity -> LivingSpiritData.of(player).select(identity.id()));
+            player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, 1.15f);
         }
-        if (previous != null && previous.owner().isPresent() && !previous.ownedBy(player)
-                || !definition.value().condition().test(context)) return Result.error("psychic.reply.condition");
-        if (target instanceof SpiritTarget.Carried(ItemStack stack) && stack.getCount() != 1)
-            return Result.error("psychic.reply.single_item");
-        SpiritState awakened = (previous == null ? SpiritState.dormant() : previous)
-                .withOwner(Optional.of(EntityReference.of(player)))
-                .awaken(definition.key().identifier(), definition.value().autoAssist());
-        SpiritProgression.initialize(player.level(), target);
-        target.state(awakened);
-        player.setData(PsychicRegistries.SELECTION, Optional.of(awakened.id()));
-        player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, 1.15f);
+        return result;
+    }
+
+    /**
+     * Awaken a supported target at the request of a datapack action or Java integration.
+     */
+    public static Result awaken(ServerLevel level, SpiritTarget target, @Nullable LivingEntity actor, boolean assignOwner) {
+        if ((assignOwner && actor == null) || !canModify(level, target, actor, AWAKEN))
+            return Result.error("psychic.reply.access");
+        if (target.identity().isPresent())
+            return Result.error("psychic.reply.already_awakened", name(target));
+        if (target instanceof SpiritTarget.Carried(ItemStack stack)) {
+            if (stack.isEmpty()) return Result.error("psychic.reply.no_target");
+            if (stack.getCount() != 1) return Result.error("psychic.reply.single_item");
+            if (new SpiritTarget.Carried(stack).data().blockType().isPresent())
+                return Result.error("psychic.reply.unsupported");
+        }
+        Holder.Reference<SpiritDefinition> definition = definition(level, target).orElse(null);
+        if (definition == null) return Result.error("psychic.reply.unsupported");
+        Optional<EntityReference<LivingEntity>> owner = assignOwner
+                ? Optional.of(EntityReference.of(Objects.requireNonNull(actor))) : Optional.empty();
+        target.identity(new SpiritIdentity(UUID.randomUUID(), owner, definition.key().identifier(), SpiritNames.EMPTY));
+        SpiritGrowth growth = new SpiritGrowth(SpiritProgression.profile(level, target).manaLimit(1), 0);
+        target.state(SpiritState.DEFAULT.assisting(definition.value().autoAssist()).withGrowth(growth));
+        if (actor != null && assignOwner && target instanceof SpiritTarget.Carried) SpiritProgression.track(actor);
         return Result.ok("psychic.reply.awakened", name(target));
+    }
+
+    static boolean canModify(ServerLevel level, SpiritTarget target, @Nullable LivingEntity actor, Identifier operation) {
+        if (!level.getServer().isSameThread()
+                || actor != null && (actor.level() != level || !actor.isAlive() || actor.isRemoved() || actor.isSpectator()))
+            return false;
+        Optional<BlockPos> position = Optional.empty();
+        if (target instanceof SpiritTarget.Fixed(BlockEntity block)) {
+            BlockPos pos = block.getBlockPos();
+            if (block.isRemoved() || block.getLevel() != level || !level.hasChunkAt(pos)
+                    || !level.getWorldBorder().isWithinBounds(pos) || level.getBlockEntity(pos) != block
+                    || actor != null && !level.mayInteract(actor, pos)
+                    || actor instanceof ServerPlayer player && !player.mayInteract(level, pos)) return false;
+            position = Optional.of(pos);
+        }
+        return actor == null || !NeoForge.EVENT_BUS.post(new SpiritAccessEvent(
+                new SpiritContext(actor, target, "", Optional.empty()), operation, position)).isCanceled();
     }
 
     public static List<SpiritTarget.Carried> carried(ServerPlayer player) {
         List<SpiritTarget.Carried> targets = new ArrayList<>(inventorySpirits(player));
         Set<UUID> seen = new HashSet<>();
-        targets.forEach(target -> target.state().ifPresent(state -> seen.add(state.id())));
+        targets.forEach(target -> target.identity().ifPresent(state -> seen.add(state.id())));
         for (SpiritFlight flight : SpiritCompanions.flights(player)) {
             SpiritTarget.Carried target = new SpiritTarget.Carried(flight.stack());
-            target.state().filter(state -> ownsEquipment(player, target, state) && seen.add(state.id()))
+            target.identity().filter(state -> ownsEquipment(player, target, state) && seen.add(state.id()))
                     .ifPresent(_ -> targets.add(target));
         }
         return targets;
@@ -139,54 +150,32 @@ public final class SpiritService {
         List<SpiritTarget.Carried> targets = new ArrayList<>();
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             SpiritTarget.Carried target = new SpiritTarget.Carried(owner.getItemBySlot(slot));
-            if (target.state().filter(state -> ownsEquipment(owner, target, state)).isPresent()) targets.add(target);
+            if (target.identity().filter(state -> ownsEquipment(owner, target, state)).isPresent()) targets.add(target);
         }
-        owner.getExistingData(PsychicRegistries.FLYING_SPIRITS).ifPresent(flights -> flights.forEach(flight -> {
+        SpiritCompanions.existingFlights(owner).ifPresent(flights -> flights.forEach(flight -> {
             SpiritTarget.Carried target = new SpiritTarget.Carried(flight.stack());
-            if (target.state().filter(state -> ownsEquipment(owner, target, state)).isPresent()) targets.add(target);
+            if (target.identity().filter(state -> ownsEquipment(owner, target, state)).isPresent()) targets.add(target);
         }));
         return targets;
     }
 
-    private static boolean ownsEquipment(LivingEntity owner, SpiritTarget.Carried target, SpiritState state) {
-        return !owner.isSpectator() && state.awakened() && state.ownedBy(owner) && target.stack().getCount() == 1;
+    private static boolean ownsEquipment(LivingEntity owner, SpiritTarget.Carried target, SpiritIdentity state) {
+        return !owner.isSpectator() && state.ownedBy(owner) && target.stack().getCount() == 1;
     }
 
-    private static boolean canUseEquipment(LivingEntity owner, SpiritTarget target, SpiritState state) {
+    private static boolean canUseEquipment(LivingEntity owner, SpiritTarget target, SpiritIdentity state) {
         return target instanceof SpiritTarget.Carried carried && !owner.isRemoved()
                 && ownsEquipment(owner, carried, state) && (SpiritCompanions.inventorySlot(owner, carried.stack()) >= 0
                 || SpiritCompanions.flight(owner, carried.stack()).isPresent());
     }
 
     /**
-     * Attune a creature's equipped item through its configured condition.
+     * Explicitly awaken a creature's equipped item.
      */
     public static Result awakenEquipped(LivingEntity owner, EquipmentSlot slot) {
-        SpiritTarget.Carried target = new SpiritTarget.Carried(owner.getItemBySlot(slot));
-        if (owner instanceof ServerPlayer player) return awaken(player, target);
-        if (!(owner.level() instanceof ServerLevel level) || !level.getServer().isSameThread() || !owner.isAlive() || owner.isRemoved())
+        if (!(owner.level() instanceof ServerLevel level))
             return Result.error("psychic.reply.access");
-        Holder.Reference<SpiritDefinition> definition = definition(level, target).orElse(null);
-        if (definition == null) return Result.error("psychic.reply.unsupported");
-        if (target.stack().getCount() != 1) return Result.error("psychic.reply.single_item");
-        SpiritState state = target.state().orElseGet(SpiritState::dormant);
-        if (state.awakened())
-            return state.ownedBy(owner) ? Result.ok("psychic.reply.awake") : Result.error("psychic.reply.access");
-        if (state.owner().isPresent() && !state.ownedBy(owner)) return Result.error("psychic.reply.access");
-        SpiritContext context = new SpiritContext(owner, target, "", Optional.empty());
-        if (NeoForge.EVENT_BUS.post(new SpiritAccessEvent(context, AWAKEN)).isCanceled())
-            return Result.error("psychic.reply.access");
-        try {
-            if (!definition.value().condition().test(context)) return Result.error("psychic.reply.condition");
-        } catch (RuntimeException error) {
-            Psychic.LOGGER.warn("Spirit condition for {} failed", definition.key().identifier(), error);
-            return Result.error("psychic.reply.failed");
-        }
-        SpiritProgression.initialize(level, target);
-        target.state(state.withOwner(Optional.of(EntityReference.of(owner)))
-                .awaken(definition.key().identifier(), definition.value().autoAssist()));
-        SpiritProgression.track(owner);
-        return Result.ok("psychic.reply.awakened", name(target));
+        return awaken(level, new SpiritTarget.Carried(owner.getItemBySlot(slot)), owner, true);
     }
 
     static List<SpiritTarget.Carried> inventorySpirits(ServerPlayer player) {
@@ -195,7 +184,7 @@ public final class SpiritService {
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             SpiritTarget.Carried target = new SpiritTarget.Carried(inventory.getItem(slot));
-            target.state().filter(state -> ownsEquipment(player, target, state) && seen.add(state.id())).ifPresent(_ -> targets.add(target));
+            target.identity().filter(state -> ownsEquipment(player, target, state) && seen.add(state.id())).ifPresent(_ -> targets.add(target));
         }
         return targets;
     }
@@ -211,7 +200,7 @@ public final class SpiritService {
                 if (chunk == null) continue;
                 for (BlockEntity block : chunk.getBlockEntities().values()) {
                     SpiritTarget.Fixed target = new SpiritTarget.Fixed(block);
-                    target.state().filter(state -> available(player, target, state)).ifPresent(_ -> result.add(target));
+                    target.identity().filter(state -> available(player, target, state)).ifPresent(_ -> result.add(target));
                 }
             }
         }
@@ -227,11 +216,11 @@ public final class SpiritService {
                 .map(SpiritTarget.Fixed::new);
     }
 
-    public static boolean available(ServerPlayer player, SpiritTarget target, SpiritState state) {
+    public static boolean available(ServerPlayer player, SpiritTarget target, SpiritIdentity state) {
         if (!player.isAlive() || player.isRemoved()) return false;
         return switch (target) {
             case SpiritTarget.Carried carried -> canUseEquipment(player, carried, state);
-            case SpiritTarget.Fixed fixed -> state.awakened() && state.ownedBy(player) && reachable(player, fixed.blockEntity());
+            case SpiritTarget.Fixed fixed -> state.ownedBy(player) && reachable(player, fixed.blockEntity());
         };
     }
 
@@ -270,22 +259,22 @@ public final class SpiritService {
         return execute(player, target, behavior, arguments, Optional.empty(), Optional.of(trigger));
     }
 
-    public static boolean availableForTask(SpiritContext context, SpiritState state) {
+    public static boolean availableForTask(SpiritContext context, SpiritIdentity state) {
         return taskAccess(context.actor(), context.target(), state, context.task().filter(SpiritContext.Task::automatic).isPresent());
     }
 
-    private static boolean taskAccess(LivingEntity actor, SpiritTarget target, SpiritState state, boolean automatic) {
+    private static boolean taskAccess(LivingEntity actor, SpiritTarget target, SpiritIdentity state, boolean automatic) {
         if (actor instanceof ServerPlayer player) {
             return automatic ? automaticAccess(player, target, state) : available(player, target, state);
         }
         return !automatic && canUseEquipment(actor, target, state);
     }
 
-    private static boolean automaticAccess(ServerPlayer player, SpiritTarget target, SpiritState state) {
+    private static boolean automaticAccess(ServerPlayer player, SpiritTarget target, SpiritIdentity state) {
         return target instanceof SpiritTarget.Fixed(
                 BlockEntity blockEntity
         ) && player.isAlive() && !player.isRemoved() && !player.isSpectator()
-                && state.awakened() && state.ownedBy(player) && blockEntity.getLevel() == player.level()
+                && state.ownedBy(player) && blockEntity.getLevel() == player.level()
                 && !blockEntity.isRemoved() && player.mayInteract(player.level(), blockEntity.getBlockPos());
     }
 
@@ -293,7 +282,7 @@ public final class SpiritService {
                                   Optional<LivingEntity> eventTarget, Optional<Identifier> trigger) {
         if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread())
             throw new IllegalStateException("Psychic actions run on the server thread");
-        if (!actor.isAlive() || target.state().filter(state -> taskAccess(actor, target, state, trigger.isPresent())).isEmpty())
+        if (!actor.isAlive() || target.identity().filter(state -> taskAccess(actor, target, state, trigger.isPresent())).isEmpty())
             return Result.error("psychic.reply.access");
         Optional<Holder.Reference<SpiritBehavior>> entry = SpiritTasks.definitions(level, target).stream()
                 .filter(value -> value.key().identifier().equals(behavior)).findFirst();
@@ -407,7 +396,7 @@ public final class SpiritService {
                 .sorted(Comparator.comparingDouble(value -> SpiritCompanions.entity(owner, value)
                         .map(entity -> entity.distanceToSqr(victim)).orElseGet(() -> owner.distanceToSqr(victim))))
                 .toList()) {
-            if (!target.state().orElseThrow().autoAssist()) continue;
+            if (!target.state().autoAssist()) continue;
             if (SpiritTasks.trigger(new SpiritContext(owner, target, "", Optional.of(victim)), event).success())
                 return;
         }
@@ -439,7 +428,6 @@ public final class SpiritService {
         if (!attack.allowsStrike(attack.formula())) return Result.error("psychic.reply.unsupported");
         if (!SpiritTasks.submit(context, attack))
             return Result.error("psychic.reply.busy");
-        if (owner instanceof ServerPlayer player) SpiritCompanions.syncBack(player);
         return Result.ok("psychic.reply.assist");
     }
 
@@ -501,7 +489,6 @@ public final class SpiritService {
         if (!entity.flyTo(context, 8, () -> canCollect(player, item) ? item.position().add(0, 0.22, 0) : null,
                 arrived -> reply(player, target, arrived ? collectAt(context, entity) : Result.error("psychic.reply.no_items"))))
             return Result.error("psychic.reply.busy");
-        SpiritCompanions.syncBack(player);
         return Result.ok("psychic.reply.working");
     }
 
@@ -547,7 +534,6 @@ public final class SpiritService {
                     reply(player, target, result);
                 }))
             return Result.error("psychic.reply.busy");
-        SpiritCompanions.syncBack(player);
         return Result.ok("psychic.reply.working");
     }
 

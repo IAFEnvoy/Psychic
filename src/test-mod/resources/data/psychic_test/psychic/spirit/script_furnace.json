@@ -1,6 +1,3 @@
 {
-  "block_entity_tag": "psychic_test:script_furnace",
-  "condition": {
-    "type": "psychic:always"
-  }
+  "block_entity_tag": "psychic_test:script_furnace"
 }

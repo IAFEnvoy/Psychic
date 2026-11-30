@@ -1,0 +1,11 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["eject record", "弹出唱片", "退碟"],
+  "tool_description": "Eject the inserted record above the jukebox.",
+  "action": {
+    "type": "psychic:jukebox",
+    "ability": "psychic:jukebox",
+    "mode": "eject"
+  }
+}

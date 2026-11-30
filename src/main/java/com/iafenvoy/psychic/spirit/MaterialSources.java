@@ -3,9 +3,7 @@ package com.iafenvoy.psychic.spirit;
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.data.SpiritState;
 import com.iafenvoy.psychic.event.SpiritAccessEvent;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.mojang.datafixers.util.Either;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -138,11 +136,15 @@ public final class MaterialSources {
     }
 
     private static boolean blockedForPull(@Nullable BlockEntity block, ServerPlayer player) {
-        if (block != null && block.getExistingData(PsychicRegistries.BLOCK_SPIRIT).filter(SpiritState::awakened).isPresent())
+        if (block != null && new SpiritTarget.Fixed(block).identity().isPresent())
             return true;
+        return !canReadInventory(block, player);
+    }
+
+    public static boolean canReadInventory(@Nullable BlockEntity block, ServerPlayer player) {
         // Reading slots must not create loot from an unopened loot table.
-        return block instanceof RandomizableContainerBlockEntity random && random.getLootTable() != null
-                || block instanceof BaseContainerBlockEntity container && !container.canOpen(player);
+        return !(block instanceof RandomizableContainerBlockEntity random && random.getLootTable() != null)
+                && !(block instanceof BaseContainerBlockEntity container && !container.canOpen(player));
     }
 
     private static boolean allowed(SpiritContext context, BlockPos pos) {
@@ -298,9 +300,10 @@ public final class MaterialSources {
         return extracted;
     }
 
-    private static boolean carriesSpirit(ItemResource resource) {
+    public static boolean carriesSpirit(ItemResource resource) {
         ItemStack stack = resource.toStack();
-        return stack.has(PsychicRegistries.ITEM_SPIRIT) || stack.has(PsychicRegistries.BLOCK_SPIRIT_ITEM);
+        SpiritTarget.Carried target = new SpiritTarget.Carried(stack);
+        return target.identity().isPresent() || target.data().blockType().isPresent();
     }
 
     public record Request(Item item, int amount) {
@@ -325,13 +328,17 @@ public final class MaterialSources {
                     tag -> "#" + tag.location());
         }
 
-        boolean matches(ItemResource resource) {
+        public boolean matches(ItemResource resource) {
             return this.material.map(resource::is, tag -> resource.value().builtInRegistryHolder().is(tag));
         }
 
-        Component name(ItemResource item) {
-            return this.material.map(ignored -> item.toStack().getHoverName(), tag ->
+        public Component name() {
+            return this.material.map(item -> item.getDefaultInstance().getHoverName(), tag ->
                     Component.translatableWithFallback(Tags.getTagTranslationKey(tag), "#" + tag.location()));
+        }
+
+        Component name(ItemResource item) {
+            return this.material.left().isPresent() ? item.toStack().getHoverName() : this.name();
         }
     }
 

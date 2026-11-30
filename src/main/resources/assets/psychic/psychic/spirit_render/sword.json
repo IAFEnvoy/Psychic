@@ -3,15 +3,20 @@
   "back": {
     "offset": [
       0,
-      0.34,
-      0.23
+      0.23,
+      0.19
     ],
     "rotation": [
       0,
       180,
-      9
+      -17
     ],
-    "scale": 0.78
+    "scale": 0.82
+  },
+  "back_opposite": {
+    "offset": [0, 0.23, 0.19],
+    "rotation": [0, 0, 17],
+    "scale": 0.82
   },
   "hover": {
     "offset": [

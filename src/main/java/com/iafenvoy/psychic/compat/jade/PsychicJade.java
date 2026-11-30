@@ -53,7 +53,7 @@ public final class PsychicJade implements IWailaPlugin {
 
     private static void append(CompoundTag data, Accessor<?> accessor, SpiritTarget target) {
         if (!(accessor.getPlayer() instanceof ServerPlayer player)
-                || target.state().filter(state -> SpiritService.available(player, target, state)).isEmpty()) return;
+                || target.identity().filter(state -> SpiritService.available(player, target, state)).isEmpty()) return;
         SpiritProgression.View growth = SpiritProgression.view(player.level(), target);
         if (growth == null) return;
         CompoundTag details = new CompoundTag();

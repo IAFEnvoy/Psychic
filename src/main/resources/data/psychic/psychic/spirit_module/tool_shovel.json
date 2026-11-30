@@ -1,0 +1,18 @@
+{
+  "tasks": ["psychic:work_shovel", "psychic:make_path", "psychic:douse_campfire"],
+  "abilities": ["psychic:tool_shovel"],
+  "task_mana": {
+    "psychic:work_shovel": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    },
+    "psychic:make_path": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    },
+    "psychic:douse_campfire": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    }
+  }
+}

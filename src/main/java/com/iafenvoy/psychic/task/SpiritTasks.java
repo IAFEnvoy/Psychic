@@ -6,11 +6,12 @@ import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.api.TaskPolicy;
+import com.iafenvoy.psychic.attachment.BlockSpiritData;
+import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.SpiritBehavior;
-import com.iafenvoy.psychic.data.SpiritState;
+import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.module.SpiritModules;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import com.iafenvoy.psychic.spirit.SpiritService;
 import net.minecraft.core.BlockPos;
@@ -71,19 +72,19 @@ public final class SpiritTasks {
     public static Result trigger(SpiritContext event, Identifier trigger) {
         LivingEntity actor = event.actor();
         ServerLevel level = event.level();
-        Map<Identifier, Long> cooldowns = actor.getData(PsychicRegistries.TASK_TRIGGER_COOLDOWNS);
+        LivingSpiritData runtime = LivingSpiritData.of(actor);
         long now = level.getGameTime();
-        cooldowns.values().removeIf(deadline -> deadline <= now);
+        runtime.expireCooldowns(now);
         for (Holder.Reference<SpiritBehavior> entry : definitions(level, event.target()).stream()
                 .filter(candidate -> candidate.value().kind() == TaskPolicy.Kind.TRIGGERED
                         && candidate.value().trigger().filter(trigger::equals).isPresent())
                 .sorted(Comparator.comparingInt(candidate -> candidate.value().policy().priority())).toList()) {
             Identifier id = entry.key().identifier();
-            if (cooldowns.containsKey(id)) continue;
+            if (runtime.isCoolingDown(id)) continue;
             Result result = SpiritService.execute(actor, event.target(), id, event.arguments(), event.eventTarget());
             if (!result.success()) continue;
             if (entry.value().policy().cooldownTicks() > 0)
-                cooldowns.put(id, now + entry.value().policy().cooldownTicks());
+                runtime.startCooldown(id, now + entry.value().policy().cooldownTicks());
             return result;
         }
         return Result.error("psychic.reply.unsupported");
@@ -101,7 +102,7 @@ public final class SpiritTasks {
         ServerLevel level = context.level();
         if (!level.getServer().isSameThread() || !actor.isAlive()) return false;
         SpiritContext.Task task = context.task().orElse(null);
-        SpiritState state = context.target().state().orElse(null);
+        SpiritIdentity state = context.target().identity().orElse(null);
         if (task == null || state == null || !SpiritService.availableForTask(context, state)
                 || !task.mana().equals(SpiritModules.taskMana(level, context.target(), task.id()))
                 || definitions(level, context.target()).stream().noneMatch(entry -> entry.key().identifier().equals(task.id())
@@ -121,7 +122,7 @@ public final class SpiritTasks {
 
             @Override
             public boolean valid() {
-                return context.target().state().filter(current -> current.id().equals(state.id())
+                return context.target().identity().filter(current -> current.id().equals(state.id())
                         && current.ownedBy(actor)
                         && (!task.automatic() || SpiritService.availableForTask(context, current))).isPresent()
                         && definitions(level, context.target()).stream().anyMatch(entry -> entry.key().identifier().equals(task.id())
@@ -175,9 +176,14 @@ public final class SpiritTasks {
             public Vec3 poseDirection() {
                 return execution.poseDirection();
             }
+
+            @Override
+            public Vec3 departurePoseDirection() {
+                return execution.departurePoseDirection();
+            }
         };
         if (context.target() instanceof SpiritTarget.Fixed(BlockEntity block)) {
-            TaskScheduler scheduler = block.getData(PsychicRegistries.BLOCK_TASKS);
+            TaskScheduler scheduler = BlockSpiritData.of(block).scheduler();
             if (!scheduler.submit(task, guarded, level.getGameTime())) return false;
             FIXED.put(block, true);
             return true;
@@ -187,8 +193,9 @@ public final class SpiritTasks {
 
     public static Optional<TaskScheduler.Snapshot> foreground(SpiritContext context) {
         return switch (context.target()) {
-            case SpiritTarget.Fixed fixed -> fixed.blockEntity().getExistingData(PsychicRegistries.BLOCK_TASKS)
-                    .flatMap(TaskScheduler::foreground);
+            case SpiritTarget.Fixed fixed ->
+                    BlockSpiritData.existing(fixed.blockEntity()).map(BlockSpiritData::scheduler)
+                            .flatMap(TaskScheduler::foreground);
             case SpiritTarget.Carried ignored -> context.entity().flatMap(SpiritEntity::foregroundTask);
         };
     }
@@ -196,7 +203,7 @@ public final class SpiritTasks {
     public static void tick(ServerLevel level) {
         for (BlockEntity block : new ArrayList<>(FIXED.keySet())) {
             if (block.getLevel() != level) continue;
-            TaskScheduler scheduler = block.getExistingData(PsychicRegistries.BLOCK_TASKS).orElseThrow();
+            TaskScheduler scheduler = BlockSpiritData.of(block).scheduler();
             BlockPos pos = block.getBlockPos();
             LevelChunk chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()),
                     SectionPos.blockToSectionCoord(pos.getZ()));

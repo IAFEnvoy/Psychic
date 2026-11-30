@@ -10,7 +10,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 public record StrikeAbility(NumberProvider damage, int intervalTicks, int pursuitRange,
                             BiEntityCondition targetCondition, BiEntityAction onHit) implements AbilityType {
-    public static final int DEFAULT_PURSUIT_RANGE = 16;
+    public static final int DEFAULT_PURSUIT_RANGE = 32;
     public static final MapCodec<StrikeAbility> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             NumberProvider.CODEC.fieldOf("damage").forGetter(StrikeAbility::damage),
             Codec.intRange(10, 200).optionalFieldOf("attack_interval_ticks", 20).forGetter(StrikeAbility::intervalTicks),

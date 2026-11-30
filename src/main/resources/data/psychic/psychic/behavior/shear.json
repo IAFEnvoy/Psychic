@@ -1,0 +1,14 @@
+{
+  "type": "active",
+  "target_types": ["carried"],
+  "commands": ["shear", "剪毛", "剪这只"],
+  "tool_description": "Shear the animal the owner is looking at. Uses normal shearing drops and durability.",
+  "requires": ["psychic:flight"],
+  "growth": {
+    "experience_per_result": 1
+  },
+  "action": {
+    "type": "psychic:shearing",
+    "ability": "psychic:shearing"
+  }
+}

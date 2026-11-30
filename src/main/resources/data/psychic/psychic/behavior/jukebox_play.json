@@ -1,0 +1,11 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["play record", "播放唱片", "播放"],
+  "tool_description": "Play the record already in the jukebox from the start.",
+  "action": {
+    "type": "psychic:jukebox",
+    "ability": "psychic:jukebox",
+    "mode": "play"
+  }
+}

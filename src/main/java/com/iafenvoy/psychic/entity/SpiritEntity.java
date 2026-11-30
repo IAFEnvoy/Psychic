@@ -7,7 +7,8 @@ import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.api.TaskPolicy;
 import com.iafenvoy.psychic.data.SpiritBehavior;
 import com.iafenvoy.psychic.data.SpiritState.Pose;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
+import com.iafenvoy.psychic.registry.PsychicDataComponents;
+import com.iafenvoy.psychic.spirit.SpiritProgression;
 import com.iafenvoy.psychic.task.SpiritTasks;
 import com.iafenvoy.psychic.task.TaskScheduler;
 import net.minecraft.core.BlockPos;
@@ -18,6 +19,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -47,17 +49,23 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Holds the original item while the companion is deployed.
+ * Holds the original item while the companion is flying or mounted.
  */
 public final class SpiritEntity extends PathfinderMob {
     private static final EntityDataAccessor<ItemStack> ITEM = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<String> PROFILE = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Byte> RENDER_POSE = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Vector3fc> POSE_DIRECTION = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Integer> OWNER_ID = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> BACK_SLOT = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> BACK_COUNT = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> BACK_BLEND = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.FLOAT);
     private static final byte HOVERING = 0;
     private static final byte FLYING = 1;
     private static final byte WORKING = 2;
     private static final Identifier DEFAULT_PROFILE = Psychic.id("default");
+    private static final Identifier HOVER_TASK = Psychic.id("hover");
+    private static final Identifier FREE_TASK = Psychic.id("free");
     private static final double ARRIVAL_RADIUS = 0.52;
     private static final double OWNER_APPROACH_DISTANCE = 1.8;
 
@@ -72,6 +80,12 @@ public final class SpiritEntity extends PathfinderMob {
     private final Quaternionf targetPoseRotation = new Quaternionf();
     private final Quaternionf previousPoseRotation = new Quaternionf();
     private final Quaternionf poseRotation = new Quaternionf();
+    private boolean mounted;
+    private boolean restingFlight;
+    private @Nullable Pose paidFlightPose;
+    private @Nullable BackFlight backFlight;
+    private float previousBackBlend;
+    private float backBlend;
 
     public SpiritEntity(EntityType<? extends SpiritEntity> type, Level level) {
         super(type, level);
@@ -92,6 +106,10 @@ public final class SpiritEntity extends PathfinderMob {
         data.define(PROFILE, DEFAULT_PROFILE.toString());
         data.define(RENDER_POSE, HOVERING);
         data.define(POSE_DIRECTION, new Vector3f());
+        data.define(OWNER_ID, -1);
+        data.define(BACK_SLOT, 0);
+        data.define(BACK_COUNT, 1);
+        data.define(BACK_BLEND, 0f);
     }
 
     public ItemStack displayItem() {
@@ -110,10 +128,7 @@ public final class SpiritEntity extends PathfinderMob {
     public static ItemStack displayCopy(ItemStack stack) {
         if (stack.isEmpty()) return ItemStack.EMPTY;
         ItemStack copy = stack.copy();
-        copy.remove(PsychicRegistries.ITEM_SPIRIT.get());
-        copy.remove(PsychicRegistries.ITEM_SPIRIT_NAMES.get());
-        copy.remove(PsychicRegistries.TASK_CARGO.get());
-        copy.remove(PsychicRegistries.ITEM_STORAGE.get());
+        copy.remove(PsychicDataComponents.SPIRIT_DATA);
         return copy;
     }
 
@@ -130,8 +145,10 @@ public final class SpiritEntity extends PathfinderMob {
         return this.entityData.get(RENDER_POSE) == FLYING;
     }
 
-    public void initialize(LivingEntity player, int slot, Identifier profile, Pose pose) {
+    public void initialize(LivingEntity player, int slot, int count, Identifier profile, Pose pose) {
         this.owner = player;
+        this.entityData.set(OWNER_ID, player.getId());
+        this.setBackSlot(slot, count);
         this.setIdlePose(pose);
         this.updateDisplay(profile);
         ServerLevel level = (ServerLevel) player.level();
@@ -143,10 +160,180 @@ public final class SpiritEntity extends PathfinderMob {
             if (goal != null && SpiritTasks.requirements(level, new SpiritTarget.Carried(this.stack), entry.value()))
                 this.goalSelector.addGoal(entry.value().policy().priority(), goal);
         }
+        if (player instanceof ServerPlayer && pose == Pose.BACK) {
+            this.mounted = true;
+            this.setNoAi(true);
+            this.entityData.set(BACK_BLEND, 1f);
+            this.snapTo(player.position().add(this.mountOffset(player)), player.yBodyRot, 0);
+            return;
+        }
         Vec3 anchor = this.anchor(player);
         double angle = Math.toRadians(player.getYRot() + 20 + 55 * slot);
         this.snapTo(this.clearPath(anchor, anchor.add(-Math.sin(angle) * 1.6, 0, Math.cos(angle) * 1.6)),
                 player.getYRot(), 0);
+    }
+
+    public @Nullable LivingEntity owner() {
+        if (!this.level().isClientSide()) return this.owner;
+        return this.level().getEntity(this.entityData.get(OWNER_ID)) instanceof LivingEntity living ? living : null;
+    }
+
+    public boolean isMounted() {
+        return this.mounted;
+    }
+
+    public boolean isRestingFlight() {
+        return this.restingFlight;
+    }
+
+    public void setBackSlot(int slot, int count) {
+        this.entityData.set(BACK_SLOT, slot);
+        this.entityData.set(BACK_COUNT, count);
+    }
+
+    public int backSlot() {
+        return this.entityData.get(BACK_SLOT);
+    }
+
+    public Vec3 backSlotOffset() {
+        if (this.entityData.get(BACK_COUNT) == 1) return Vec3.ZERO;
+        int slot = this.backSlot();
+        int row = slot / 2;
+        int side = slot % 2 == 0 ? 1 : -1;
+        return new Vec3(side * (0.11 + row * 0.14), row * 0.22, slot * 0.032);
+    }
+
+    public float backBlend(float partialTicks) {
+        return this.tickCount == 0 ? this.entityData.get(BACK_BLEND)
+                : Mth.lerp(partialTicks, this.previousBackBlend, this.backBlend);
+    }
+
+    private Vec3 mountOffset(LivingEntity player) {
+        Vec3 slot = this.backSlotOffset();
+        Vec3 forward = Vec3.directionFromRotation(0, player.yBodyRot);
+        Vec3 across = new Vec3(forward.z, 0, -forward.x);
+        return forward.scale(-0.28 - slot.z).add(across.scale(slot.x))
+                .add(0, player.getBbHeight() * 0.76 - slot.y - this.getBbHeight() / 2, 0);
+    }
+
+    private void tickFlightMana(ServerLevel level) {
+        if (this.idlePose == Pose.BACK) {
+            this.paidFlightPose = null;
+            this.restingFlight = false;
+            return;
+        }
+        if (this.hasTasks() || (this.restingFlight && !this.mounted)) return;
+        Identifier task = this.idlePose == Pose.HOVER ? HOVER_TASK : FREE_TASK;
+        boolean starting = this.mounted || this.paidFlightPose != this.idlePose;
+        boolean paid = SpiritProgression.maintainFlight(level, new SpiritTarget.Carried(this.stack), task, starting, !this.mounted);
+        this.restingFlight = !paid;
+        this.paidFlightPose = paid ? this.idlePose : null;
+    }
+
+    private boolean tickBackFlight(LivingEntity player) {
+        boolean needsBack = (this.idlePose == Pose.BACK || this.restingFlight) && !this.hasTasks();
+        if (this.backFlight != null && this.backFlight.landing != needsBack) {
+            this.backFlight = new BackFlight(player, needsBack);
+        } else if (this.backFlight == null && this.mounted != needsBack) {
+            this.backFlight = new BackFlight(player, needsBack);
+        }
+        if (this.backFlight != null) {
+            if (this.mounted) this.setPos(player.position().add(this.mountOffset(player)));
+            if (this.backFlight.tick(player)) {
+                this.mounted = this.backFlight.landing;
+                this.backFlight = null;
+            } else if (this.backFlight.startOffset != null) this.mounted = false;
+            return true;
+        }
+        if (!this.mounted) return false;
+        this.setPos(player.position().add(this.mountOffset(player)));
+        return true;
+    }
+
+    private final class BackFlight {
+        private static final int DURATION = 20;
+        private final boolean landing;
+        private final FlightRoute route = SpiritEntity.this.flightRoute();
+        private final Vec3 forward;
+        private final Vec3 across;
+        private float initialBlend;
+        private @Nullable Vec3 startOffset;
+        private double sideArc;
+        private int elapsed;
+        private int blockedTicks;
+
+        BackFlight(LivingEntity player, boolean landing) {
+            this.landing = landing;
+            this.forward = Vec3.directionFromRotation(0, player.yBodyRot);
+            this.across = new Vec3(this.forward.z, 0, -this.forward.x);
+            this.initialBlend = SpiritEntity.this.entityData.get(BACK_BLEND);
+        }
+
+        boolean tick(LivingEntity player) {
+            SpiritEntity entity = SpiritEntity.this;
+            Vec3 slot = entity.backSlotOffset();
+            Vec3 front = this.forward.scale(1.6 + slot.y * 2).add(this.across.scale(slot.x * 3))
+                    .add(0, player.getEyeHeight() - 0.55, 0);
+            Vec3 end = this.landing ? entity.mountOffset(player) : front;
+            if (this.startOffset == null) {
+                if (this.landing && entity.distanceToSqr(player) > 25) {
+                    this.route.moveToward(player.position().add(front), 0.55);
+                    return false;
+                }
+                Vec3 from = entity.position().subtract(player.position());
+                double preferredSide = entity.backSlot() % 2 == 0 ? 1 : -1;
+                for (double side : new double[]{0, preferredSide * 1.05, -preferredSide * 1.05}) {
+                    if (this.clearArc(player, from, end, side)) {
+                        this.startOffset = from;
+                        this.sideArc = side;
+                        break;
+                    }
+                }
+                if (this.startOffset == null) return false;
+            }
+            double t = (this.elapsed + 1.0) / DURATION;
+            Vec3 next = this.point(player, this.startOffset, end, this.sideArc, smoothStep((float) t));
+            this.route.moveToward(next, 0.55);
+            if (entity.position().distanceToSqr(next) > 0.01) {
+                if (++this.blockedTicks >= 8) {
+                    this.startOffset = null;
+                    this.elapsed = 0;
+                    this.blockedTicks = 0;
+                    this.initialBlend = entity.entityData.get(BACK_BLEND);
+                }
+                return false;
+            }
+            this.blockedTicks = 0;
+            this.elapsed++;
+            float blend = this.landing
+                    ? Mth.lerp(smoothStep((float) ((t - 0.65) / 0.35)), this.initialBlend, 1f)
+                    : this.initialBlend * (1 - smoothStep((float) (t / 0.35)));
+            entity.entityData.set(BACK_BLEND, blend);
+            return this.elapsed == DURATION;
+        }
+
+        private boolean clearArc(LivingEntity player, Vec3 from, Vec3 end, double side) {
+            for (int sample = 1; sample <= 8; sample++) {
+                if (!SpiritEntity.this.canOccupy(this.point(player, from, end, side, sample / 8.0))) return false;
+            }
+            return true;
+        }
+
+        private Vec3 point(LivingEntity player, Vec3 from, Vec3 end, double side, double t) {
+            double u = 1 - t;
+            double lift = side == 0 ? Math.max(player.getBbHeight() + 0.9, Math.max(from.y, end.y))
+                    : Math.max(from.y, end.y) + 0.2;
+            Vec3 bend = this.across.scale(side);
+            Vec3 first = new Vec3(from.x, lift, from.z).add(bend);
+            Vec3 second = new Vec3(end.x, lift, end.z).add(bend);
+            return player.position().add(from.scale(u * u * u)).add(first.scale(3 * u * u * t))
+                    .add(second.scale(3 * u * t * t)).add(end.scale(t * t * t));
+        }
+
+        private static float smoothStep(float value) {
+            float t = Mth.clamp(value, 0f, 1f);
+            return t * t * (3 - 2 * t);
+        }
     }
 
     private Vec3 anchor(LivingEntity player) {
@@ -177,7 +364,9 @@ public final class SpiritEntity extends PathfinderMob {
     }
 
     private void refreshPoseDirection() {
-        Vec3 direction = this.tasks.running(TaskExecution.WORK).map(TaskExecution::poseDirection).orElse(Vec3.ZERO);
+        Vec3 direction = this.tasks.running(TaskExecution.WORK).map(TaskExecution::poseDirection)
+                .orElseGet(() -> this.tasks.nextExecution(TaskExecution.WORK)
+                        .map(TaskExecution::departurePoseDirection).orElse(Vec3.ZERO));
         this.entityData.set(POSE_DIRECTION, direction.toVector3f());
     }
 
@@ -212,6 +401,7 @@ public final class SpiritEntity extends PathfinderMob {
             return false;
         if (!this.tasks.submit(task, execution, level.getGameTime())) return false;
         this.refreshRenderPose();
+        this.refreshPoseDirection();
         return true;
     }
 
@@ -264,6 +454,10 @@ public final class SpiritEntity extends PathfinderMob {
             }
             this.setInvisible(player.isInvisible());
             this.tasks.expire(level.getGameTime());
+            if (player instanceof ServerPlayer) {
+                this.tickFlightMana(level);
+                this.setNoAi(this.tickBackFlight(player));
+            }
             int priority = this.tasks.priority(TaskExecution.WORK);
             boolean work = this.tasks.hasWork(TaskExecution.WORK);
             if (work != this.workRegistered || work && priority != this.workPriority) {
@@ -278,6 +472,8 @@ public final class SpiritEntity extends PathfinderMob {
         super.tick();
         if (this.level().isClientSide()) {
             this.tickPoseRotation();
+            this.previousBackBlend = this.tickCount <= 1 ? this.entityData.get(BACK_BLEND) : this.backBlend;
+            this.backBlend = this.entityData.get(BACK_BLEND);
         } else {
             this.refreshRenderPose();
             this.refreshPoseDirection();

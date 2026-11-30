@@ -1,0 +1,14 @@
+{
+  "type": "active",
+  "target_types": ["carried"],
+  "commands": ["work block", "加工"],
+  "tool_description": "Use the axe on the block the owner is looking at to strip wood, remove wax, or scrape copper.",
+  "requires": ["psychic:flight"],
+  "growth": {
+    "experience_per_result": 1
+  },
+  "action": {
+    "type": "psychic:tool_use",
+    "ability": "psychic:tool_axe"
+  }
+}

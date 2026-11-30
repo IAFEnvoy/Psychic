@@ -1,0 +1,10 @@
+{
+  "tasks": ["psychic:till"],
+  "abilities": ["psychic:tool_hoe"],
+  "task_mana": {
+    "psychic:till": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    }
+  }
+}

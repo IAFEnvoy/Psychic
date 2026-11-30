@@ -1,0 +1,11 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["now playing", "正在播放", "曲目"],
+  "tool_description": "Report what the jukebox is currently playing.",
+  "action": {
+    "type": "psychic:jukebox",
+    "ability": "psychic:jukebox",
+    "mode": "status"
+  }
+}

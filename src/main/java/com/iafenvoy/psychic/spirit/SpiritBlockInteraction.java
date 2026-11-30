@@ -5,12 +5,11 @@ import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskExecution;
+import com.iafenvoy.psychic.attachment.BlockSpiritData;
 import com.iafenvoy.psychic.event.SpiritAccessEvent;
 import com.iafenvoy.psychic.module.SpiritModules;
 import com.iafenvoy.psychic.module.builtin.BlockInteractionAbility;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.iafenvoy.psychic.task.SpiritTasks;
-import com.iafenvoy.psychic.task.TaskScheduler;
 import com.iafenvoy.saturn.data.ability.Ability;
 import com.iafenvoy.saturn.data.action.BlockAction;
 import com.iafenvoy.saturn.data.context.action.BlockActionContext;
@@ -33,6 +32,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
@@ -69,8 +69,9 @@ public final class SpiritBlockInteraction {
     }
 
     public static Result release(SpiritContext context) {
-        if (!(context.target() instanceof SpiritTarget.Fixed(BlockEntity block))) return Result.error("psychic.reply.unsupported");
-        return block.getExistingData(PsychicRegistries.BLOCK_TASKS).filter(scheduler -> scheduler.cancelChannel(CHANNEL)).isPresent()
+        if (!(context.target() instanceof SpiritTarget.Fixed(BlockEntity block)))
+            return Result.error("psychic.reply.unsupported");
+        return BlockSpiritData.existing(block).map(BlockSpiritData::scheduler).filter(scheduler -> scheduler.cancelChannel(CHANNEL)).isPresent()
                 ? Result.ok("psychic.interaction.released") : Result.error("psychic.interaction.not_holding");
     }
 
@@ -81,7 +82,9 @@ public final class SpiritBlockInteraction {
                 .findFirst().map(ability -> new Use(context, block, ability)).orElse(null);
     }
 
-    /** A command-originated empty-hand block interaction. */
+    /**
+     * A command-originated empty-hand block interaction.
+     */
     public static final class RightClick extends PlayerInteractEvent.RightClickBlock {
         private RightClick(ServerPlayer player, BlockHitResult hit) {
             super(player, InteractionHand.MAIN_HAND, hit.getBlockPos(), hit);
@@ -89,7 +92,7 @@ public final class SpiritBlockInteraction {
         }
 
         @Override
-        public ItemStack getItemStack() {
+        public @NonNull ItemStack getItemStack() {
             return ItemStack.EMPTY;
         }
     }
@@ -111,7 +114,7 @@ public final class SpiritBlockInteraction {
             this.player = context.player();
             this.ability = ability;
             this.settings = (BlockInteractionAbility) ability.value().type();
-            this.spirit = context.target().state().orElseThrow().id();
+            this.spirit = context.target().identity().orElseThrow().id();
         }
 
         private boolean sameTarget() {
@@ -120,8 +123,8 @@ public final class SpiritBlockInteraction {
                     && !this.player.isSpectator() && !this.block.isRemoved() && this.level.hasChunkAt(pos)
                     && this.level.getBlockEntity(pos) == this.block && this.level.mayInteract(this.player, pos)
                     && this.player.mayInteract(this.level, pos)
-                    && this.context.target().state().filter(state -> state.id().equals(this.spirit)
-                    && state.awakened() && state.ownedBy(this.player)).isPresent();
+                    && this.context.target().identity().filter(state -> state.id().equals(this.spirit)
+                    && state.ownedBy(this.player)).isPresent();
         }
 
         private boolean available() {
@@ -147,7 +150,8 @@ public final class SpiritBlockInteraction {
                 action.get().execute(new BlockActionContext(this.level, pos, Optional.of(hit.getDirection()), formula));
             } else {
                 BlockState state = this.level.getBlockState(pos);
-                if (!state.getBlock().isEnabled(this.level.enabledFeatures())) return Result.error("psychic.reply.unsupported");
+                if (!state.getBlock().isEnabled(this.level.enabledFeatures()))
+                    return Result.error("psychic.reply.unsupported");
                 InteractionResult result = state.useItemOn(ItemStack.EMPTY, this.level, this.player, InteractionHand.MAIN_HAND, hit);
                 if (result instanceof InteractionResult.TryEmptyHandInteraction) {
                     result = state.useWithoutItem(this.level, this.player, hit);

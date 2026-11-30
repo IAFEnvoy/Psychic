@@ -1,0 +1,16 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["inventory", "库存", "查库存"],
+  "tool_description": "Report occupied slots, or the total count of a specified item or #item_tag. Pass an empty arguments string to report occupied slots.",
+  "arguments": true,
+  "examples": {
+    "zh_cn": ["库存", "库存 铁锭"],
+    "en_us": ["inventory minecraft:iron_ingot"]
+  },
+  "action": {
+    "type": "psychic:container",
+    "ability": "psychic:container",
+    "mode": "count"
+  }
+}

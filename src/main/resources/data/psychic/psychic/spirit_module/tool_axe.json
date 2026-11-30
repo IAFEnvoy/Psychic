@@ -1,0 +1,22 @@
+{
+  "tasks": ["psychic:process_wood_and_copper", "psychic:strip_log", "psychic:scrape_copper", "psychic:unwax_copper"],
+  "abilities": ["psychic:tool_axe"],
+  "task_mana": {
+    "psychic:process_wood_and_copper": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    },
+    "psychic:strip_log": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    },
+    "psychic:scrape_copper": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    },
+    "psychic:unwax_copper": {
+      "mana_per_second": 1,
+      "minimum_mana": 3
+    }
+  }
+}

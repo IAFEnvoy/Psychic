@@ -13,24 +13,19 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AbstractFurnaceBlockEntity.class)
-abstract class AbstractFurnaceMixin {
+public abstract class AbstractFurnaceMixin {
     @Inject(method = "serverTick", at = @At("HEAD"))
-    private static void psychic$checkOrder(ServerLevel level, BlockPos pos, BlockState state,
-                                           AbstractFurnaceBlockEntity furnace, CallbackInfo info) {
-        FurnaceWork.beforeTick(level, furnace);
+    private static void psychic$checkOrder(ServerLevel level, BlockPos pos, BlockState state, AbstractFurnaceBlockEntity entity, CallbackInfo info) {
+        FurnaceWork.beforeTick(level, entity);
     }
 
     @Inject(method = "serverTick", at = @At("RETURN"))
-    private static void psychic$checkTriggers(ServerLevel level, BlockPos pos, BlockState state,
-                                              AbstractFurnaceBlockEntity furnace, CallbackInfo info) {
-        if (furnace instanceof FurnaceBlockEntity standard) FurnaceAutomation.tick(level, standard);
+    private static void psychic$checkTriggers(ServerLevel level, BlockPos pos, BlockState state, AbstractFurnaceBlockEntity entity, CallbackInfo info) {
+        if (entity instanceof FurnaceBlockEntity standard) FurnaceAutomation.tick(level, standard);
     }
 
-    @Inject(method = "serverTick", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity;setRecipeUsed(Lnet/minecraft/world/item/crafting/RecipeHolder;)V",
-            shift = At.Shift.AFTER))
-    private static void psychic$recordSmelt(ServerLevel level, BlockPos pos, BlockState state,
-                                            AbstractFurnaceBlockEntity furnace, CallbackInfo info) {
-        FurnaceWork.cooked(level, furnace);
+    @Inject(method = "serverTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity;setRecipeUsed(Lnet/minecraft/world/item/crafting/RecipeHolder;)V", shift = At.Shift.AFTER))
+    private static void psychic$recordSmelt(ServerLevel level, BlockPos pos, BlockState state, AbstractFurnaceBlockEntity entity, CallbackInfo info) {
+        FurnaceWork.cooked(level, entity);
     }
 }

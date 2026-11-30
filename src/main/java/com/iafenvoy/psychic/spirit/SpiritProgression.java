@@ -6,13 +6,15 @@ import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskMana;
 import com.iafenvoy.psychic.data.SpiritGrowth;
 import com.iafenvoy.psychic.data.SpiritGrowthProfile;
-import com.iafenvoy.psychic.data.SpiritState;
+import com.iafenvoy.psychic.data.SpiritIdentity;
+import com.iafenvoy.psychic.module.SpiritModules;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class SpiritProgression {
+    private static final Identifier RESTORE_MANA = Psychic.id("restore_spirit_mana");
     private static final Map<ServerLevel, LevelGrowth> LEVELS = new WeakHashMap<>();
     private static final Map<MinecraftServer, Map<UUID, Reservation>> CHATS = new WeakHashMap<>();
 
@@ -77,7 +80,7 @@ public final class SpiritProgression {
     }
 
     private static void recover(ServerLevel level, SpiritTarget target, LevelGrowth runtime) {
-        SpiritState state = target.state().filter(SpiritState::awakened).orElse(null);
+        SpiritIdentity state = target.identity().orElse(null);
         if (state == null || runtime.working.contains(state.id()) || !runtime.recovered.add(state.id())) return;
         SpiritGrowthProfile profile = profile(level, target);
         SpiritGrowth growth = readGrowth(target, profile);
@@ -93,8 +96,15 @@ public final class SpiritProgression {
                 .or(() -> profiles.get(Psychic.id("default"))).map(Holder.Reference::value).orElse(SpiritGrowthProfile.DEFAULT);
     }
 
-    static void initialize(ServerLevel level, SpiritTarget target) {
-        target.growth(new SpiritGrowth(profile(level, target).manaLimit(1), 0));
+    public static void restoreMana(ServerLevel level, SpiritTarget target, @Nullable LivingEntity actor, double amount) {
+        if (!Double.isFinite(amount) || amount <= 0 || target.identity().isEmpty()
+                || !SpiritService.canModify(level, target, actor, RESTORE_MANA)) return;
+        SpiritGrowthProfile profile = profile(level, target);
+        SpiritGrowth growth = readGrowth(target, profile);
+        if (growth == null) return;
+        int missing = profile.manaLimit(profile.level(growth.experience())) - growth.mana();
+        int restored = (int) Math.min(missing, Math.round(amount * SpiritGrowthProfile.MANA_SCALE));
+        writeMana(target, growth, growth.mana() + restored);
     }
 
     private static @Nullable SpiritGrowth readGrowth(SpiritTarget target, SpiritGrowthProfile profile) {
@@ -123,11 +133,21 @@ public final class SpiritProgression {
 
     public static boolean work(SpiritContext context, boolean starting, boolean advancing, boolean charge) {
         TaskMana cost = context.task().orElseThrow().mana();
-        if (!canPay(context.level(), context.target(), starting ? cost.minimumUnits() : 0,
-                advancing ? cost.manaPerTick() : 0, charge))
-            return false;
+        return payWork(context.level(), context.target(), starting ? cost.minimumUnits() : 0,
+                advancing ? cost.manaPerTick() : 0, advancing, charge);
+    }
+
+    public static boolean maintainFlight(ServerLevel level, SpiritTarget.Carried target, Identifier task,
+                                         boolean starting, boolean airborne) {
+        TaskMana cost = SpiritModules.taskMana(level, target, task);
+        int perTick = cost.manaPerTick();
+        return payWork(level, target, starting ? cost.minimumUnits() : 0, perTick, perTick > 0, airborne);
+    }
+
+    private static boolean payWork(ServerLevel level, SpiritTarget target, int minimum, int cost, boolean advancing, boolean charge) {
+        if (!canPay(level, target, minimum, cost, charge)) return false;
         if (charge && advancing)
-            context.target().state().ifPresent(state -> runtime(context.level()).working.add(state.id()));
+            target.identity().ifPresent(state -> runtime(level).working.add(state.id()));
         return true;
     }
 
@@ -135,7 +155,7 @@ public final class SpiritProgression {
         int cost = context.task().orElseThrow().mana().transferUnits();
         if (!canPay(context.level(), context.target(), 0, cost, charge)) return false;
         if (charge && cost > 0)
-            context.target().state().ifPresent(state -> runtime(context.level()).working.add(state.id()));
+            context.target().identity().ifPresent(state -> runtime(context.level()).working.add(state.id()));
         return true;
     }
 
@@ -145,7 +165,7 @@ public final class SpiritProgression {
 
     private static boolean canPay(ServerLevel level, SpiritTarget target, int minimum, int cost, boolean charge) {
         if (minimum == 0 && cost == 0) return true;
-        SpiritState state = target.state().filter(SpiritState::awakened).orElse(null);
+        SpiritIdentity state = target.identity().orElse(null);
         if (state == null) return false;
         SpiritGrowth growth = readGrowth(target, profile(level, target));
         if (growth == null || growth.mana() - reserved(level.getServer(), state.id()) < Math.max(minimum, cost))
@@ -160,7 +180,7 @@ public final class SpiritProgression {
 
     static void award(ServerLevel level, SpiritTarget target, long amount) {
         if (amount <= 0) return;
-        SpiritState state = target.state().filter(SpiritState::awakened).orElse(null);
+        SpiritIdentity state = target.identity().orElse(null);
         if (state == null) return;
         SpiritGrowthProfile profile = profile(level, target);
         SpiritGrowth growth = readGrowth(target, profile);
@@ -176,7 +196,7 @@ public final class SpiritProgression {
     }
 
     public static @Nullable View view(ServerLevel level, SpiritTarget target) {
-        SpiritState state = target.state().filter(SpiritState::awakened).orElse(null);
+        SpiritIdentity state = target.identity().orElse(null);
         if (state == null) return null;
         SpiritGrowthProfile profile = profile(level, target);
         SpiritGrowth growth = readGrowth(target, profile);
@@ -190,7 +210,7 @@ public final class SpiritProgression {
     }
 
     public static Optional<Reservation> reserveChat(ServerLevel level, SpiritTarget target) {
-        SpiritState state = target.state().filter(SpiritState::awakened).orElse(null);
+        SpiritIdentity state = target.identity().orElse(null);
         if (state == null) return Optional.empty();
         Map<UUID, Reservation> pending = CHATS.computeIfAbsent(level.getServer(), unused -> new HashMap<>());
         if (pending.containsKey(state.id())) return Optional.empty();
@@ -213,7 +233,7 @@ public final class SpiritProgression {
     }
 
     public static boolean commitChat(ServerLevel level, SpiritTarget target, Reservation reservation) {
-        return target.state().filter(state -> state.id().equals(reservation.spirit)).isPresent()
+        return target.identity().filter(state -> state.id().equals(reservation.spirit)).isPresent()
                 && releaseChat(level.getServer(), reservation) && canPay(level, target, 0, reservation.cost);
     }
 

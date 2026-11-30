@@ -5,10 +5,10 @@ import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget.Carried;
 import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.data.TaskCargo;
+import com.iafenvoy.psychic.data.storage.SpiritStorages;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.entity.SpiritEntity.FlightLeg;
 import com.iafenvoy.psychic.entity.SpiritEntity.FlightProgress;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.iafenvoy.psychic.task.SpiritTasks;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -19,13 +19,7 @@ import net.neoforged.neoforge.transfer.item.PlayerInventoryWrapper;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 public final class MaterialFetch {
     private MaterialFetch() {
@@ -33,7 +27,8 @@ public final class MaterialFetch {
 
     public static Result start(SpiritContext context) {
         if (!(context.target() instanceof Carried target)) return Result.error("psychic.reply.unsupported");
-        if (target.stack().has(PsychicRegistries.TASK_CARGO.get())) return Result.error("psychic.fetch.carrying");
+        if (target.storage(SpiritStorages.CARGO, SpiritStorages.Cargo.class).isPresent())
+            return Result.error("psychic.fetch.carrying");
         MaterialSources.FetchRequest request = MaterialWords.forPlayer(context.player()).fetchRequest(context.arguments());
         if (request == null) return Result.error("psychic.fetch.usage");
         int range = MaterialSources.range(context);
@@ -43,7 +38,7 @@ public final class MaterialFetch {
         List<MaterialSources.Pickup> plan = MaterialSources.fetchPlan(request, sources);
         if (plan.isEmpty()) return Result.error("psychic.fetch.missing");
         try (Transaction transaction = Transaction.openRoot()) {
-            var inventory = PlayerInventoryWrapper.of(context.player());
+            PlayerInventoryWrapper inventory = PlayerInventoryWrapper.of(context.player());
             for (MaterialSources.Pickup pickup : plan) {
                 if (inventory.insert(pickup.resource(), pickup.amount(), transaction) != pickup.amount())
                     return Result.error("psychic.reply.inventory_full");
@@ -53,7 +48,6 @@ public final class MaterialFetch {
         if (entity == null) return SpiritCompanions.deploymentError(context.player());
         if (!SpiritTasks.submit(context, new FetchRun(context, entity, request, plan, range + 2.0)))
             return Result.error("psychic.reply.busy");
-        SpiritCompanions.syncBack(context.player());
         return Result.ok("psychic.reply.working");
     }
 
@@ -69,13 +63,14 @@ public final class MaterialFetch {
     }
 
     static int deliver(ServerPlayer player, ItemStack stack) {
-        List<TaskCargo> cargo = stack.get(PsychicRegistries.TASK_CARGO.get());
+        Carried target = new Carried(stack);
+        List<TaskCargo> cargo = target.storage(SpiritStorages.CARGO, SpiritStorages.Cargo.class).map(SpiritStorages.Cargo::value).orElse(null);
         if (cargo == null) return 0;
         List<TaskCargo> remaining = new ArrayList<>();
         int delivered = 0;
         long experience = 0;
         try (Transaction transaction = Transaction.openRoot()) {
-            var inventory = PlayerInventoryWrapper.of(player);
+            PlayerInventoryWrapper inventory = PlayerInventoryWrapper.of(player);
             for (TaskCargo batch : cargo) {
                 int inserted = inventory.insert(batch.resource(), batch.amount(), transaction);
                 delivered += inserted;
@@ -86,8 +81,8 @@ public final class MaterialFetch {
             if (delivered == 0) return 0;
             transaction.commit();
         }
-        if (remaining.isEmpty()) stack.remove(PsychicRegistries.TASK_CARGO.get());
-        else stack.set(PsychicRegistries.TASK_CARGO.get(), List.copyOf(remaining));
+        if (remaining.isEmpty()) target.clearStorage(SpiritStorages.CARGO);
+        else target.storage(SpiritStorages.CARGO, new SpiritStorages.Cargo(remaining));
         SpiritProgression.award(player.level(), new Carried(stack), experience);
         player.getInventory().setChanged();
         return delivered;
@@ -165,13 +160,14 @@ public final class MaterialFetch {
                 transaction.commit();
             }
             ItemStack stack = this.entity.stack();
-            List<TaskCargo> cargo = new ArrayList<>(stack.getOrDefault(PsychicRegistries.TASK_CARGO, List.of()));
+            Carried target = new Carried(stack);
+            List<TaskCargo> cargo = new ArrayList<>(target.storage(SpiritStorages.CARGO, SpiritStorages.Cargo.class).map(SpiritStorages.Cargo::value).orElse(List.of()));
             int experience = this.context.task().orElseThrow().policy().experienceUnits();
             for (MaterialSources.Pickup pickup : pickups) {
                 this.collected += pickup.amount();
                 cargo.add(new TaskCargo(pickup.resource(), pickup.amount(), experience));
             }
-            stack.set(PsychicRegistries.TASK_CARGO, List.copyOf(cargo));
+            target.storage(SpiritStorages.CARGO, new SpiritStorages.Cargo(cargo));
             return true;
         }
 

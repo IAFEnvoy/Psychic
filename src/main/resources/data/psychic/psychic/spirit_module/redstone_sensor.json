@@ -1,0 +1,4 @@
+{
+  "tasks": ["psychic:read_redstone"],
+  "abilities": ["psychic:redstone_sensor"]
+}

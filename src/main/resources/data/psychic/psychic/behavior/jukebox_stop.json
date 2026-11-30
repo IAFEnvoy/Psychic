@@ -1,0 +1,11 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["stop playback", "停止播放", "停播"],
+  "tool_description": "Stop the jukebox while leaving its record inserted.",
+  "action": {
+    "type": "psychic:jukebox",
+    "ability": "psychic:jukebox",
+    "mode": "stop"
+  }
+}

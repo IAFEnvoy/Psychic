@@ -71,6 +71,10 @@ public final class TaskScheduler {
                 .findFirst().map(job -> job.execution);
     }
 
+    public Optional<TaskExecution> nextExecution(Identifier channel) {
+        return Optional.ofNullable(this.choose(channel)).map(job -> job.execution);
+    }
+
     public boolean interruptible(Identifier channel) {
         return this.jobs.stream().filter(job -> job.state == State.RUNNING && job.execution.channel().equals(channel))
                 .allMatch(job -> job.task.policy().interruptible() && job.execution.interruptible());

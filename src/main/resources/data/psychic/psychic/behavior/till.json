@@ -1,0 +1,14 @@
+{
+  "type": "active",
+  "target_types": ["carried"],
+  "commands": ["till", "耕地", "翻土"],
+  "tool_description": "Use the hoe to till the block the owner is looking at.",
+  "requires": ["psychic:flight"],
+  "growth": {
+    "experience_per_result": 1
+  },
+  "action": {
+    "type": "psychic:tool_use",
+    "ability": "psychic:tool_hoe"
+  }
+}

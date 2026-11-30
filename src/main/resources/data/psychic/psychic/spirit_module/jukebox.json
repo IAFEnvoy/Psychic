@@ -1,0 +1,9 @@
+{
+  "tasks": ["psychic:jukebox_play", "psychic:jukebox_stop", "psychic:jukebox_eject", "psychic:jukebox_status"],
+  "abilities": ["psychic:jukebox"],
+  "task_mana": {
+    "psychic:jukebox_play": {
+      "instant_mana": 1
+    }
+  }
+}

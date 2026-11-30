@@ -1,0 +1,5 @@
+{
+  "type": "psychic:tool_use",
+  "item_abilities": ["shovel_flatten", "shovel_douse"],
+  "hidden": true
+}

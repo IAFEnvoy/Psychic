@@ -1,0 +1,10 @@
+{
+  "type": "instant",
+  "target_types": ["fixed"],
+  "commands": ["pulse", "activate", "触发一次", "触发"],
+  "tool_description": "Run one native activation of the dispenser, dropper or crafter. Empty machines or invalid recipes may produce no items.",
+  "action": {
+    "type": "psychic:block_pulse",
+    "ability": "psychic:block_pulse"
+  }
+}

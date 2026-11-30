@@ -1,13 +1,13 @@
 package com.iafenvoy.psychic;
 
-import com.iafenvoy.psychic.registry.PsychicRegistries;
-import com.iafenvoy.psychic.spirit.SpiritTaskRouter;
+import com.iafenvoy.jupiter.ConfigManager;
+import com.iafenvoy.jupiter.ServerConfigManager.PermissionChecker;
+import com.iafenvoy.psychic.config.PsychicServerConfig;
+import com.iafenvoy.psychic.registry.*;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
 import org.slf4j.Logger;
 
 @Mod(Psychic.MOD_ID)
@@ -15,9 +15,20 @@ public final class Psychic {
     public static final String MOD_ID = "psychic";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public Psychic(IEventBus bus, ModContainer container) {
-        PsychicRegistries.register(bus);
-        container.registerConfig(ModConfig.Type.COMMON, SpiritTaskRouter.CONFIG, "psychic-ai.toml");
+    public Psychic(IEventBus bus) {
+        ConfigManager.getInstance().registerServerConfigHandler(PsychicServerConfig.INSTANCE, PermissionChecker.IS_OPERATOR);
+
+        PsychicAbilityTypes.REGISTRY.register(bus);
+        PsychicActionTypes.REGISTRY.register(bus);
+        PsychicAttachments.REGISTRY.register(bus);
+        PsychicBlockActions.REGISTRY.register(bus);
+        PsychicBlockConditions.REGISTRY.register(bus);
+        PsychicDataComponents.REGISTRY.register(bus);
+        PsychicEntityTypes.REGISTRY.register(bus);
+        PsychicItemActions.REGISTRY.register(bus);
+        PsychicItemConditions.REGISTRY.register(bus);
+        PsychicStorageTypes.REGISTRY.register(bus);
+        PsychicTriggers.REGISTRY.register(bus);
     }
 
     public static Identifier id(String path) {

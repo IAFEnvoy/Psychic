@@ -1,11 +1,9 @@
 package com.iafenvoy.psychic.client;
 
-import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.data.BlockSpiritData;
-import com.iafenvoy.psychic.data.SpiritNames;
-import com.iafenvoy.psychic.data.SpiritState;
+import com.iafenvoy.psychic.api.SpiritTarget;
+import com.iafenvoy.psychic.data.SpiritIdentity;
+import com.iafenvoy.psychic.data.storage.SpiritStorages;
 import com.iafenvoy.psychic.network.SpiritGrowthNetwork;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,7 +20,7 @@ import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import java.util.List;
 import java.util.Optional;
 
-@EventBusSubscriber(modid = Psychic.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(Dist.CLIENT)
 public final class SpiritGrowthHud {
     private static final SpiritGrowthNetwork.Update EMPTY = new SpiritGrowthNetwork.Update(Optional.empty(), List.of());
     private static SpiritGrowthNetwork.Update state = EMPTY;
@@ -64,16 +62,12 @@ public final class SpiritGrowthHud {
     @SubscribeEvent
     public static void tooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
-        SpiritState spirit = stack.get(PsychicRegistries.ITEM_SPIRIT);
-        SpiritNames names = stack.getOrDefault(PsychicRegistries.ITEM_SPIRIT_NAMES, SpiritNames.EMPTY);
-        BlockSpiritData block = stack.get(PsychicRegistries.BLOCK_SPIRIT_ITEM);
-        if (block != null) {
-            spirit = block.state();
-            names = block.names();
-        }
-        if (spirit == null || !spirit.awakened()) return;
+        SpiritTarget.Carried target = new SpiritTarget.Carried(stack);
+        SpiritIdentity spirit = target.data().get(SpiritStorages.IDENTITY, SpiritStorages.Identity.class)
+                .map(SpiritStorages.Identity::value).orElse(null);
+        if (spirit == null) return;
 
-        Component label = names.primary()
+        Component label = spirit.names().primary()
                 .map(name -> Component.translatable("psychic.tooltip.awakened_named", Component.literal(name)))
                 .orElseGet(() -> Component.translatable("psychic.tooltip.awakened"))
                 .withStyle(ChatFormatting.AQUA);

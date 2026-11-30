@@ -4,10 +4,11 @@ import com.iafenvoy.assistant.text.TextAnnotations;
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritAction;
 import com.iafenvoy.psychic.api.SpiritTarget;
+import com.iafenvoy.psychic.attachment.LivingSpiritData;
+import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.SpiritNames;
-import com.iafenvoy.psychic.data.SpiritState;
-import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.iafenvoy.psychic.spirit.MaterialWords;
+import com.iafenvoy.psychic.spirit.SpiritCompanions;
 import com.iafenvoy.psychic.spirit.SpiritService;
 import com.iafenvoy.psychic.spirit.SpiritTaskRouter;
 import com.mojang.brigadier.CommandDispatcher;
@@ -33,10 +34,12 @@ public final class PsychicCommands {
         dispatcher.register(Commands.literal("psychic")
                 .executes(context -> list(context.getSource().getPlayerOrException()))
                 .then(Commands.literal("list").executes(context -> list(context.getSource().getPlayerOrException())))
-                .then(Commands.literal("awaken").executes(context -> awaken(context.getSource().getPlayerOrException(), false))
+                .then(Commands.literal("awaken").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .executes(context -> awaken(context.getSource().getPlayerOrException(), false))
                         .then(Commands.literal("block").executes(context -> awaken(context.getSource().getPlayerOrException(), true))))
                 .then(Commands.literal("select").then(Commands.argument("name", StringArgumentType.greedyString())
                         .executes(context -> select(context.getSource().getPlayerOrException(), StringArgumentType.getString(context, "name")))))
+                .then(Commands.literal("equip").executes(context -> equip(context.getSource().getPlayerOrException())))
                 .then(nameCommand("name", false, NameEdit.PRIMARY))
                 .then(aliasCommands(false))
                 .then(Commands.literal("block")
@@ -45,6 +48,19 @@ public final class PsychicCommands {
                 .then(Commands.literal("assist")
                         .then(Commands.literal("on").executes(context -> assist(context.getSource().getPlayerOrException(), true)))
                         .then(Commands.literal("off").executes(context -> assist(context.getSource().getPlayerOrException(), false)))));
+    }
+
+    private static int equip(ServerPlayer player) {
+        List<SpiritTarget> carried = new ArrayList<>(SpiritService.carried(player));
+        SpiritTarget target = selected(player, carried).orElse(null);
+        if (!(target instanceof SpiritTarget.Carried item)) {
+            player.sendSystemMessage(Component.translatable(carried.isEmpty()
+                    ? "psychic.reply.no_target" : "psychic.reply.ambiguous"));
+            return 0;
+        }
+        SpiritAction.Result result = SpiritCompanions.equip(player, item);
+        SpiritService.reply(player, item, result);
+        return result.success() ? 1 : 0;
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> aliasCommands(boolean block) {
@@ -131,7 +147,7 @@ public final class PsychicCommands {
         for (TextAnnotations.Reference ref : mentions.references()) {
             if (ref.span().start() == 0 && ref.span().end() < text.length() && Character.isWhitespace(text.charAt(ref.span().end()))
                     && ref.candidates().stream().anyMatch(candidate -> !candidate.tag()
-                            && candidate.registry().equals(registry) && candidate.id().equals(id)))
+                    && candidate.registry().equals(registry) && candidate.id().equals(id)))
                 length = Math.max(length, ref.span().end());
         }
         return length;
@@ -146,8 +162,8 @@ public final class PsychicCommands {
     }
 
     public static Optional<SpiritTarget> selected(ServerPlayer player, List<SpiritTarget> targets) {
-        Optional<UUID> id = player.getData(PsychicRegistries.SELECTION);
-        Optional<SpiritTarget> selected = id.flatMap(value -> targets.stream().filter(target -> target.state().orElseThrow().id().equals(value)).findFirst());
+        Optional<UUID> id = LivingSpiritData.existing(player).flatMap(LivingSpiritData::selection);
+        Optional<SpiritTarget> selected = id.flatMap(value -> targets.stream().filter(target -> target.identity().orElseThrow().id().equals(value)).findFirst());
         return selected.isPresent() || targets.size() != 1 ? selected : Optional.of(targets.getFirst());
     }
 
@@ -158,7 +174,7 @@ public final class PsychicCommands {
             SpiritTarget target = targets.get(index);
             Component detail = switch (target) {
                 case SpiritTarget.Carried carried ->
-                        Component.translatable("psychic.reply.pose." + carried.state().orElseThrow().pose().getSerializedName());
+                        Component.translatable("psychic.reply.pose." + carried.state().pose().getSerializedName());
                 case SpiritTarget.Fixed fixed -> Component.literal(fixed.blockEntity().getBlockPos().toShortString());
             };
             player.sendSystemMessage(Component.translatable("psychic.command.entry", index + 1, SpiritService.name(target), detail));
@@ -181,14 +197,14 @@ public final class PsychicCommands {
         if (matches.size() != 1)
             return tell(player, matches.isEmpty() ? "psychic.reply.no_target" : "psychic.reply.ambiguous");
         SpiritTarget target = matches.getFirst();
-        player.setData(PsychicRegistries.SELECTION, Optional.of(target.state().orElseThrow().id()));
+        LivingSpiritData.of(player).select(target.identity().orElseThrow().id());
         return tell(player, "psychic.reply.selected", SpiritService.name(target));
     }
 
     private static int awaken(ServerPlayer player, boolean block) {
         SpiritTarget target = block ? SpiritService.lookedAt(player).orElse(null) : new SpiritTarget.Carried(player.getMainHandItem());
         if (target == null) return tell(player, "psychic.reply.no_target");
-        SpiritAction.Result result = SpiritService.awaken(player, target);
+        SpiritAction.Result result = SpiritService.forceAwaken(player, target);
         player.sendSystemMessage(result.message());
         return result.success() ? 1 : 0;
     }
@@ -200,9 +216,9 @@ public final class PsychicCommands {
                 ? SpiritService.lookedAt(player).orElse(null)
                 : selected(player, SpiritService.nearby(player)).orElse(null);
         if (target == null) return tell(player, "psychic.reply.no_target");
-        SpiritState state = target.state().orElse(null);
-        if (state == null || !state.awakened()) return tell(player, "psychic.reply.no_target");
-        if (!SpiritService.available(player, target, state))
+        SpiritIdentity identity = target.identity().orElse(null);
+        if (identity == null) return tell(player, "psychic.reply.no_target");
+        if (!SpiritService.available(player, target, identity))
             return tell(player, "psychic.reply.access");
         if (edit == NameEdit.PRIMARY) {
             target.names(target.names().withPrimary(name));
@@ -224,7 +240,7 @@ public final class PsychicCommands {
     private static int assist(ServerPlayer player, boolean enabled) {
         SpiritTarget target = selected(player, SpiritService.nearby(player)).orElse(null);
         if (!(target instanceof SpiritTarget.Carried carried)) return tell(player, "psychic.reply.no_target");
-        target.state(target.state().orElseThrow().assisting(enabled));
+        target.state(target.state().assisting(enabled));
         if (!enabled) SpiritService.endAssist(player, carried);
         return tell(player, enabled ? "psychic.command.assist_on" : "psychic.command.assist_off");
     }

@@ -51,6 +51,13 @@ config="${mod_id}.mixins.json"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="jupiter"
+    type="required"
+    versionRange="[${jupiter_version},)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="kubejs"
     type="optional"
     versionRange="[26.1.2-8.0.8,)"

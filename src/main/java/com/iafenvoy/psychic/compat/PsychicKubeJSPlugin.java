@@ -24,8 +24,6 @@ public final class PsychicKubeJSPlugin implements KubeJSPlugin {
     private static final EventGroup GROUP = EventGroup.of("PsychicEvents");
     private static final TargetedEventHandler<Identifier> ACTION = GROUP.server("action", () -> SpiritEvent.class)
             .requiredTarget(EventTargetType.ID).hasResult();
-    private static final TargetedEventHandler<Identifier> CONDITION = GROUP.server("condition", () -> SpiritEvent.class)
-            .requiredTarget(EventTargetType.ID).hasResult();
     private static final TargetedEventHandler<Identifier> TASK = GROUP.server("task", () -> SpiritEvent.class)
             .requiredTarget(EventTargetType.ID).hasResult();
     private static final TargetedEventHandler<Identifier> SLOT = GROUP.server("routingSlot", () -> RoutingSlotEvent.class)
@@ -34,7 +32,6 @@ public final class PsychicKubeJSPlugin implements KubeJSPlugin {
     @Override
     public void init() {
         ScriptActions.install(PsychicKubeJSPlugin::action,
-                (id, context) -> CONDITION.post(new SpiritEvent(context), id).interruptTrue(),
                 TASK::hasListeners,
                 PsychicKubeJSPlugin::task);
         ScriptActions.installSlots(PsychicKubeJSPlugin::slot);
