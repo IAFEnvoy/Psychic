@@ -97,7 +97,7 @@ NeoForge 协商频道版本。每条请求包含连接内递增的请求 ID、�
 
 ## 数据包与兼容
 
-- 注册表显示名取自客户端资源包。`material_language` 由服务端数据包管理，定义口语别名、计量单位和固定数量。服务端在登录和数据包同步时通过 `psychic:material_words` 发送词表和结构 ID。
+- 注册表显示名和 `material_language` 词表取自客户端资源包，重载客户端资源后刷新。服务端在登录和数据包同步时通过 `psychic:structure_references` 发送当前世界的结构和非空结构标签 ID。
 - Psychic 指令统一走专用包，继续接受明确的注册表 ID、数字和服务端数据包别名。服务端限流，经过 NeoForge 的聊天取消钩子，再执行伙伴和 Task 权限检查。
 - 普通聊天走原版通道。客户端只在远端声明支持 `psychic:spirit_call` 时拦截指令。
 

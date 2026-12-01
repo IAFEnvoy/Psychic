@@ -1,5 +1,6 @@
 package com.iafenvoy.psychic.spirit;
 
+import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget.Carried;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
@@ -12,6 +13,7 @@ import com.iafenvoy.psychic.registry.PsychicEntityTypes;
 import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -30,6 +32,7 @@ import java.util.Optional;
 public final class SpiritCompanions {
     static final int LIMIT = 4;
     private static final EquipmentSlot[] EQUIPMENT_SLOTS = EquipmentSlot.values();
+    private static final Identifier HOVER_TASK = Psychic.id("hover");
 
     private SpiritCompanions() {
     }
@@ -43,6 +46,32 @@ public final class SpiritCompanions {
         target.state(target.state().posed(pose));
         entity.setIdlePose(pose);
         return SpiritReplies.ok("psychic.reply.pose." + pose.getSerializedName());
+    }
+
+    public static boolean launchTossed(ServerPlayer player, ItemStack stack) {
+        if (!player.isAlive() || player.isRemoved() || player.isSpectator()
+                || controlledIdentity(player, new Carried(stack)).isEmpty()
+                || inventorySlot(player, stack) >= 0 || flight(player, stack).isPresent()) return false;
+        List<SpiritFlight> active = flights(player);
+        if (active.size() >= LIMIT) return false;
+
+        // The toss has already removed the item. Stage a copy so a failed launch can fall back to the intact drop.
+        Carried target = new Carried(stack.copy());
+        target.state(target.state().posed(Pose.HOVER));
+        SpiritFlight flight = new SpiritFlight(target.stack(), player.getInventory().getSelectedSlot());
+        active.add(flight);
+        boolean launched = false;
+        try {
+            Result<Component> result = SpiritService.execute(player, target, HOVER_TASK, "", Optional.empty());
+            launched = result.getFailure().isEmpty() && flight.entity() != null;
+            if (launched) updateBackSlots(player);
+            return launched;
+        } finally {
+            if (!launched) {
+                active.remove(flight);
+                flight.suspend();
+            }
+        }
     }
 
     public static Result<Component> equip(ServerPlayer player, Carried target) {

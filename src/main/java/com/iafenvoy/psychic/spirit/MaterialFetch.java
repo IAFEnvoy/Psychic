@@ -30,7 +30,7 @@ public final class MaterialFetch {
         if (!(context.target() instanceof Carried target)) return SpiritReplies.error("psychic.reply.unsupported");
         if (target.storage(SpiritStorages.CARGO, SpiritStorages.Cargo.class).isPresent())
             return SpiritReplies.error("psychic.fetch.carrying");
-        MaterialSources.FetchRequest request = MaterialWords.forPlayer(context.player()).fetchRequest(context.arguments());
+        MaterialSources.FetchRequest request = MaterialWords.defaults().fetchRequest(context.arguments());
         if (request == null) return SpiritReplies.error("psychic.fetch.usage");
         int range = MaterialSources.range(context);
         if (range == 0) return SpiritReplies.error("psychic.reply.unsupported");

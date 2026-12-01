@@ -20,6 +20,7 @@ public final class PsychicServerConfig extends AutoInitConfigContainer {
     public static final PsychicServerConfig INSTANCE = new PsychicServerConfig();
 
     public final Ai ai = new Ai();
+    public final Gameplay gameplay = new Gameplay();
 
     private PsychicServerConfig() {
         super(Psychic.id("server"), "config.psychic.server", "config/psychic/psychic-server.json");
@@ -28,6 +29,7 @@ public final class PsychicServerConfig extends AutoInitConfigContainer {
     @Override
     public void load() {
         this.ai.getCategory().getConfigs().forEach(ConfigEntry::reset);
+        this.gameplay.launchOnToss.reset();
         if (!Files.notExists(Path.of(this.path))) {
             super.load();
             return;
@@ -67,6 +69,15 @@ public final class PsychicServerConfig extends AutoInitConfigContainer {
 
         private Ai() {
             super("ai", "config.psychic.server.ai");
+        }
+    }
+
+    public static final class Gameplay extends AutoInitConfigCategoryBase {
+        public final BooleanEntry launchOnToss = BooleanEntry.builder("config.psychic.server.gameplay.launch_on_toss", true)
+                .key("launch_on_toss").build();
+
+        private Gameplay() {
+            super("gameplay", "config.psychic.server.gameplay");
         }
     }
 }

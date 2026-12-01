@@ -60,6 +60,7 @@ public final class SpiritEntity extends PathfinderMob {
     private static final EntityDataAccessor<Integer> BACK_SLOT = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> BACK_COUNT = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> BACK_BLEND = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> MOUNTED = SynchedEntityData.defineId(SpiritEntity.class, EntityDataSerializers.BOOLEAN);
     private static final byte HOVERING = 0;
     private static final byte FLYING = 1;
     private static final byte WORKING = 2;
@@ -80,7 +81,6 @@ public final class SpiritEntity extends PathfinderMob {
     private final Quaternionf targetPoseRotation = new Quaternionf();
     private final Quaternionf previousPoseRotation = new Quaternionf();
     private final Quaternionf poseRotation = new Quaternionf();
-    private boolean mounted;
     private boolean restingFlight;
     private @Nullable Pose paidFlightPose;
     private @Nullable BackFlight backFlight;
@@ -110,6 +110,7 @@ public final class SpiritEntity extends PathfinderMob {
         data.define(BACK_SLOT, 0);
         data.define(BACK_COUNT, 1);
         data.define(BACK_BLEND, 0f);
+        data.define(MOUNTED, false);
     }
 
     public ItemStack displayItem() {
@@ -161,7 +162,7 @@ public final class SpiritEntity extends PathfinderMob {
                 this.goalSelector.addGoal(entry.value().policy().priority(), goal);
         }
         if (player instanceof ServerPlayer && pose == Pose.BACK) {
-            this.mounted = true;
+            this.entityData.set(MOUNTED, true);
             this.setNoAi(true);
             this.entityData.set(BACK_BLEND, 1f);
             this.snapTo(player.position().add(this.mountOffset(player)), player.yBodyRot, 0);
@@ -179,7 +180,7 @@ public final class SpiritEntity extends PathfinderMob {
     }
 
     public boolean isMounted() {
-        return this.mounted;
+        return this.entityData.get(MOUNTED);
     }
 
     public boolean isRestingFlight() {
@@ -222,30 +223,32 @@ public final class SpiritEntity extends PathfinderMob {
             this.restingFlight = false;
             return;
         }
-        if (this.hasTasks() || (this.restingFlight && !this.mounted)) return;
+        boolean mounted = this.isMounted();
+        if (this.hasTasks() || (this.restingFlight && !mounted)) return;
         Identifier task = this.idlePose == Pose.HOVER ? HOVER_TASK : FREE_TASK;
-        boolean starting = this.mounted || this.paidFlightPose != this.idlePose;
-        boolean paid = SpiritProgression.maintainFlight(level, new SpiritTarget.Carried(this.stack), task, starting, !this.mounted);
+        boolean starting = mounted || this.paidFlightPose != this.idlePose;
+        boolean paid = SpiritProgression.maintainFlight(level, new SpiritTarget.Carried(this.stack), task, starting, !mounted);
         this.restingFlight = !paid;
         this.paidFlightPose = paid ? this.idlePose : null;
     }
 
     private boolean tickBackFlight(LivingEntity player) {
+        boolean mounted = this.isMounted();
         boolean needsBack = (this.idlePose == Pose.BACK || this.restingFlight) && !this.hasTasks();
         if (this.backFlight != null && this.backFlight.landing != needsBack) {
             this.backFlight = new BackFlight(player, needsBack);
-        } else if (this.backFlight == null && this.mounted != needsBack) {
+        } else if (this.backFlight == null && mounted != needsBack) {
             this.backFlight = new BackFlight(player, needsBack);
         }
         if (this.backFlight != null) {
-            if (this.mounted) this.setPos(player.position().add(this.mountOffset(player)));
+            if (mounted) this.setPos(player.position().add(this.mountOffset(player)));
             if (this.backFlight.tick(player)) {
-                this.mounted = this.backFlight.landing;
+                this.entityData.set(MOUNTED, this.backFlight.landing);
                 this.backFlight = null;
-            } else if (this.backFlight.startOffset != null) this.mounted = false;
+            } else if (mounted && this.backFlight.startOffset != null) this.entityData.set(MOUNTED, false);
             return true;
         }
-        if (!this.mounted) return false;
+        if (!mounted) return false;
         this.setPos(player.position().add(this.mountOffset(player)));
         return true;
     }

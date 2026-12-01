@@ -1,12 +1,11 @@
-package com.iafenvoy.psychic.network;
+package com.iafenvoy.psychic.data.material;
 
-import com.iafenvoy.assistant.registry.AssistantResourceKeys;
 import com.iafenvoy.assistant.text.TextAnnotationProcessor;
 import com.iafenvoy.assistant.text.TextAnnotationProcessors;
 import com.iafenvoy.assistant.text.TextAnnotations;
 import com.iafenvoy.assistant.text.TextAnnotator;
-import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.network.SpiritCallNetwork.Words;
+import com.iafenvoy.psychic.network.payload.SpiritCallC2SPayload;
+import com.iafenvoy.psychic.network.payload.StructureReferencesS2CPayload;
 import com.iafenvoy.psychic.spirit.MaterialWords;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -19,58 +18,45 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientChatEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientResourceLoadFinishedEvent;
-import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import net.neoforged.neoforge.registries.RegisterEvent;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Set;
 
 @EventBusSubscriber(Dist.CLIENT)
-public final class ClientSpiritCalls {
+public enum MaterialAnnotationProcessor implements TextAnnotationProcessor {
+    INSTANCE;
     private static @Nullable ClientPacketListener connection;
-    private static @Nullable Words syncedWords;
+    private static @Nullable StructureReferencesS2CPayload syncedStructures;
     private static @Nullable Preprocessing preprocessing;
     private static long requestId;
 
-    private ClientSpiritCalls() {
+    @Override
+    public TextAnnotations annotate(Input input) {
+        if (!input.scope().equals(SpiritCallC2SPayload.TYPE.id())) return TextAnnotations.EMPTY;
+        Preprocessing index = preprocessing(input.locale());
+        return index.annotator().annotate(input.text(), index.words()::quantityMentions);
     }
 
-    @SubscribeEvent
-    public static void registerProcessors(RegisterEvent event) {
-        event.register(AssistantResourceKeys.ANNOTATION_PROCESSOR, entries ->
-                entries.register(Psychic.id("materials"), input -> {
-                    if (!input.scope().equals(SpiritCallNetwork.Request.TYPE.id())) return TextAnnotations.EMPTY;
-                    Preprocessing index = preprocessing(input.locale());
-                    return index.annotator().annotate(input.text(), index.words()::quantityMentions);
-                }));
-    }
-
-    @SubscribeEvent
-    public static void register(RegisterClientPayloadHandlersEvent event) {
-        event.register(SpiritCallNetwork.Words.TYPE, (words, context) -> context.enqueueWork(() -> {
-            if (!(context.listener() instanceof ClientPacketListener listener)) return;
-            useConnection(listener);
-            syncedWords = words;
-            preprocessing = null;
-        }));
+    public static void syncStructures(ClientPacketListener listener, StructureReferencesS2CPayload structures) {
+        useConnection(listener);
+        syncedStructures = structures;
+        preprocessing = null;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void chat(ClientChatEvent event) {
         String text = event.getMessage();
-        if (!SpiritCallNetwork.isCall(text)) return;
+        if (!SpiritCallC2SPayload.isCall(text)) return;
         Minecraft minecraft = Minecraft.getInstance();
         ClientPacketListener listener = minecraft.getConnection();
-        if (listener == null || !NetworkRegistry.hasChannel(listener, SpiritCallNetwork.Request.TYPE.id())) return;
+        if (listener == null) return;
         event.setCanceled(true);
         if (text.length() > TextAnnotations.MAX_TEXT_LENGTH || text.substring(1).isBlank()) return;
         useConnection(listener);
-        TextAnnotations annotations = TextAnnotationProcessors.annotate(new TextAnnotationProcessor.Input(
-                SpiritCallNetwork.Request.TYPE.id(), text, minecraft.getLanguageManager().getSelected()));
-        listener.send(new SpiritCallNetwork.Request(++requestId, text, annotations));
+        TextAnnotations annotations = TextAnnotationProcessors.annotate(new TextAnnotationProcessor.Input(SpiritCallC2SPayload.TYPE.id(), text, minecraft.getLanguageManager().getSelected()));
+        listener.send(new SpiritCallC2SPayload(++requestId, text, annotations));
     }
 
     @SubscribeEvent
@@ -91,25 +77,25 @@ public final class ClientSpiritCalls {
     private static void useConnection(@Nullable ClientPacketListener listener) {
         if (connection == listener) return;
         connection = listener;
-        syncedWords = null;
+        syncedStructures = null;
         preprocessing = null;
         requestId = 0;
     }
 
     private static Preprocessing preprocessing(String locale) {
         Language language = Language.getInstance();
-        if (preprocessing != null && preprocessing.language() == language) return preprocessing;
-        MaterialWords words = syncedWords == null ? MaterialWords.defaults()
-                : MaterialWords.forLanguage(locale, syncedWords.entries());
+        if (preprocessing != null && preprocessing.language() == language && preprocessing.locale().equals(locale))
+            return preprocessing;
+        MaterialWords words = MaterialWords.forLanguage(locale, MaterialLanguageReloader.INSTANCE.entries());
         List<TextAnnotator.Name> names = words.aliasNames();
         ClientPacketListener listener = connection;
         SpiritCallRegistries.collect(names, listener == null ? RegistryAccess.EMPTY : listener.registryAccess(), language,
                 listener == null ? Set.of() : listener.levels(),
-                syncedWords == null ? List.of() : syncedWords.structures(),
-                syncedWords == null ? List.of() : syncedWords.structureTags());
-        return preprocessing = new Preprocessing(language, words, new TextAnnotator(names));
+                syncedStructures == null ? List.of() : syncedStructures.structures(),
+                syncedStructures == null ? List.of() : syncedStructures.structureTags());
+        return preprocessing = new Preprocessing(language, locale, words, new TextAnnotator(names));
     }
 
-    private record Preprocessing(Language language, MaterialWords words, TextAnnotator annotator) {
+    private record Preprocessing(Language language, String locale, MaterialWords words, TextAnnotator annotator) {
     }
 }

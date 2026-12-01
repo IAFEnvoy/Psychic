@@ -58,7 +58,7 @@ public final class BulkSmelting implements TaskExecution {
     }
 
     public static Result<Component> start(SpiritContext context, FurnaceBlockEntity furnace) {
-        Item item = MaterialWords.forPlayer(context.player()).item(context.arguments());
+        Item item = parseItem(context.arguments());
         if (item == null) return SpiritReplies.error("psychic.furnace.bulk_usage");
         return start(context, furnace, item, null);
     }

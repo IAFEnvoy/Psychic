@@ -145,7 +145,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
         }
         this.choices.remove(id);
         Choice choice = pending.options().get(index);
-        MaterialWords words = MaterialWords.forPlayer(player);
+        MaterialWords words = MaterialWords.defaults();
         boolean available = false;
         for (BoundTarget bound : choice.targets()) {
             if (!bound.available(player) || resolveChoice(player, bound.target(), words, choice.task())
@@ -488,7 +488,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
                 return;
             }
         }
-        Result<Component> result = route.task().flatMap(value -> resolve(SpiritService.callableTasks(player, target), MaterialWords.forPlayer(player), value))
+        Result<Component> result = route.task().flatMap(value -> resolve(SpiritService.callableTasks(player, target), words, value))
                 .map(task -> task.execute(player, target)).orElseGet(() -> SpiritReplies.error("psychic.reply.unknown"));
         SpiritService.reply(player, target, result);
     }

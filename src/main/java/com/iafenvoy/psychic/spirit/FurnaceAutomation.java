@@ -61,7 +61,7 @@ public final class FurnaceAutomation {
     }
 
     public static Result<Component> install(SpiritContext context, FurnaceBlockEntity furnace) {
-        Inputs input = inputs(MaterialWords.forPlayer(context.player()), context.arguments());
+        Inputs input = inputs(MaterialWords.defaults(), context.arguments());
         if (input == null) return SpiritReplies.error("psychic.furnace.rule_usage");
         ServerLevel level = context.player().level();
         SingleRecipeInput recipeInput = new SingleRecipeInput(new ItemStack(input.item()));

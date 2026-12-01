@@ -1,21 +1,14 @@
 package com.iafenvoy.psychic.network;
 
 import com.iafenvoy.assistant.text.TextAnnotations;
-import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.command.PsychicCommands;
-import com.iafenvoy.psychic.data.MaterialLanguage;
-import com.iafenvoy.psychic.registry.PsychicResourceKeys;
-import com.iafenvoy.psychic.spirit.MaterialWords;
-import com.mojang.serialization.Codec;
+import com.iafenvoy.psychic.data.material.SpiritCallRegistries;
+import com.iafenvoy.psychic.network.payload.SpiritCallC2SPayload;
+import com.iafenvoy.psychic.network.payload.StructureReferencesS2CPayload;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.StringUtil;
@@ -26,51 +19,38 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
-import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
 @EventBusSubscriber
-public final class SpiritCallNetwork {
+public final class ServerNetworkHandler {
     private static final Map<ServerGamePacketListenerImpl, Calls> CALLS = new WeakHashMap<>();
 
-    private SpiritCallNetwork() {
+    private ServerNetworkHandler() {
     }
 
     @SubscribeEvent
-    public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("4").optional()
-                .playToClient(Words.TYPE, Words.CODEC)
-                .playToServer(Request.TYPE, Request.CODEC, (request, context) -> {
-                    if (context.player() instanceof ServerPlayer player) accept(player, request);
-                });
-    }
-
-    @SubscribeEvent
-    public static void syncWords(OnDatapackSyncEvent event) {
+    public static void syncStructures(OnDatapackSyncEvent event) {
         List<ServerPlayer> players = event.getRelevantPlayers()
-                .filter(player -> NetworkRegistry.hasChannel(player.connection, Words.TYPE.id())).toList();
+                .filter(player -> NetworkRegistry.hasChannel(player.connection, StructureReferencesS2CPayload.TYPE.id())).toList();
         if (players.isEmpty()) return;
         RegistryAccess.Frozen access = event.getPlayerList().getServer().registryAccess();
-        Registry<MaterialLanguage> registry = access.lookupOrThrow(PsychicResourceKeys.MATERIAL_LANGUAGE);
         Registry<Structure> structures = access.lookupOrThrow(Registries.STRUCTURE);
-        Words words = new Words(MaterialWords.snapshot(registry), structures.keySet().stream().sorted().toList(),
+        StructureReferencesS2CPayload references = new StructureReferencesS2CPayload(structures.keySet().stream().sorted().toList(),
                 structures.getTags().filter(tag -> tag.size() > 0).map(tag -> tag.key().location()).sorted().toList());
-        players.forEach(player -> PacketDistributor.sendToPlayer(player, words));
+        players.forEach(player -> PacketDistributor.sendToPlayer(player, references));
     }
 
-    static boolean isCall(String text) {
-        return text.startsWith("!") || text.startsWith("！");
-    }
-
-    private static void accept(ServerPlayer player, Request request) {
+    static void accept(SpiritCallC2SPayload request, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
         String text = request.text();
         if (!player.isAlive() || player.isSpectator() || player.getChatVisibility() == ChatVisiblity.HIDDEN
-                || !isCall(text) || text.substring(1).isBlank() || !text.chars().allMatch(value -> StringUtil.isAllowedChatCharacter((char) value)))
+                || !SpiritCallC2SPayload.isCall(text) || text.substring(1).isBlank()
+                || !text.chars().allMatch(value -> StringUtil.isAllowedChatCharacter((char) value)))
             return;
         Calls calls = CALLS.computeIfAbsent(player.connection, ignored -> new Calls());
         if (!calls.accept(request.id(), player.level().getServer().getTickCount())) return;
@@ -110,34 +90,6 @@ public final class SpiritCallNetwork {
             if (this.budget < CALL_COST) return false;
             this.budget -= CALL_COST;
             return true;
-        }
-    }
-
-    record Request(long id, String text, TextAnnotations annotations) implements CustomPacketPayload {
-        static final Type<Request> TYPE = new Type<>(Psychic.id("spirit_call"));
-        private static final StreamCodec<RegistryFriendlyByteBuf, Request> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_LONG, Request::id,
-                ByteBufCodecs.stringUtf8(TextAnnotations.MAX_TEXT_LENGTH), Request::text,
-                TextAnnotations.STREAM_CODEC, Request::annotations, Request::new);
-
-        @Override
-        public @NonNull Type<Request> type() {
-            return TYPE;
-        }
-    }
-
-    record Words(Map<Identifier, MaterialLanguage> entries, List<Identifier> structures,
-                 List<Identifier> structureTags) implements CustomPacketPayload {
-        static final Type<Words> TYPE = new Type<>(Psychic.id("material_words"));
-        private static final StreamCodec<RegistryFriendlyByteBuf, Words> CODEC = StreamCodec.composite(
-                ByteBufCodecs.fromCodec(Codec.unboundedMap(Identifier.CODEC, MaterialLanguage.CODEC)), Words::entries,
-                Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), Words::structures,
-                Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), Words::structureTags,
-                Words::new);
-
-        @Override
-        public @NonNull Type<Words> type() {
-            return TYPE;
         }
     }
 }

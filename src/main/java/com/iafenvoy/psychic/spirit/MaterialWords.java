@@ -1,32 +1,20 @@
 package com.iafenvoy.psychic.spirit;
 
-import com.google.gson.JsonParser;
 import com.iafenvoy.assistant.text.TextAnnotations;
 import com.iafenvoy.assistant.text.TextAnnotator;
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.data.MaterialLanguage;
-import com.iafenvoy.psychic.registry.PsychicResourceKeys;
+import com.iafenvoy.psychic.data.material.MaterialLanguage;
 import com.mojang.datafixers.util.Either;
-import com.mojang.serialization.JsonOps;
-import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.EntityBlock;
 import org.jspecify.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.regex.Matcher;
@@ -38,7 +26,7 @@ import java.util.stream.Collectors;
  */
 public final class MaterialWords {
     private static final Set<Identifier> FALLBACK_LANGUAGES = Set.of(Psychic.id("en_us"), Psychic.id("zh_cn"));
-    private static volatile @Nullable RegistryNames registryNames;
+    private static final MaterialWords DEFAULTS = new MaterialWords(List.of(), "", TextAnnotations.EMPTY);
     private final Map<String, Set<Identifier>> items = new HashMap<>();
     private final Map<String, Set<Identifier>> blocks = new HashMap<>();
     private final Map<String, Set<Identifier>> localizedItems = new HashMap<>();
@@ -54,9 +42,7 @@ public final class MaterialWords {
     private final Pattern suffix;
     private final Pattern multiplied;
     private final Pattern quantityMentions;
-    private final boolean annotated;
-
-    private MaterialWords(List<MaterialLanguage> languages, String text, @Nullable TextAnnotations annotations) {
+    private MaterialWords(List<MaterialLanguage> languages, String text, TextAnnotations annotations) {
         String tens = null;
         for (MaterialLanguage language : languages) {
             language.items().forEach((id, words) -> words.forEach(word -> add(this.items, word, id)));
@@ -70,21 +56,18 @@ public final class MaterialWords {
             String symbol = language.ten().map(MaterialWords::normalize).orElse("");
             if (symbol.length() == 1) tens = symbol;
         }
-        this.annotated = annotations != null;
-        if (annotations != null) {
-            for (TextAnnotations.Reference ref : annotations.references()) {
-                String name = ref.span().text(text);
-                for (TextAnnotations.Candidate candidate : ref.candidates()) {
-                    if (candidate.registry().equals(Registries.ITEM.identifier()))
-                        add(candidate.tag() ? this.localizedItemTags : this.localizedItems, name, candidate.id());
-                    if (!candidate.tag() && candidate.registry().equals(Registries.BLOCK.identifier()))
-                        add(this.localizedBlocks, name, candidate.id());
-                }
+        for (TextAnnotations.Reference ref : annotations.references()) {
+            String name = ref.span().text(text);
+            for (TextAnnotations.Candidate candidate : ref.candidates()) {
+                if (candidate.registry().equals(Registries.ITEM.identifier()))
+                    add(candidate.tag() ? this.localizedItemTags : this.localizedItems, name, candidate.id());
+                if (!candidate.tag() && candidate.registry().equals(Registries.BLOCK.identifier()))
+                    add(this.localizedBlocks, name, candidate.id());
             }
-            for (TextAnnotations.Quantity quantity : annotations.quantities()) {
-                String word = normalize(quantity.span().text(text));
-                this.localizedQuantities.computeIfAbsent(word, ignored -> new HashSet<>()).add(quantity.value());
-            }
+        }
+        for (TextAnnotations.Quantity quantity : annotations.quantities()) {
+            String word = normalize(quantity.span().text(text));
+            this.localizedQuantities.computeIfAbsent(word, ignored -> new HashSet<>()).add(quantity.value());
         }
         this.ten = tens;
         Set<String> symbols = new HashSet<>(this.digits.keySet());
@@ -102,24 +85,15 @@ public final class MaterialWords {
     }
 
     public static MaterialWords defaults() {
-        return Defaults.WORDS;
+        return DEFAULTS;
     }
 
-    public static MaterialWords forPlayer(ServerPlayer player) {
-        return forPlayer(player, "", null);
-    }
-
-    public static MaterialWords forPlayer(ServerPlayer player, String text, @Nullable TextAnnotations annotations) {
-        return new MaterialWords(languages(player.getLanguage().toLowerCase(Locale.ROOT),
-                snapshot(player.level().registryAccess().lookupOrThrow(PsychicResourceKeys.MATERIAL_LANGUAGE))), text, annotations);
+    public static MaterialWords fromAnnotations(String text, TextAnnotations annotations) {
+        return annotations.values().isEmpty() ? DEFAULTS : new MaterialWords(List.of(), text, annotations);
     }
 
     public static MaterialWords forLanguage(String locale, Map<Identifier, MaterialLanguage> entries) {
-        return new MaterialWords(languages(locale, entries), "", null);
-    }
-
-    public static Map<Identifier, MaterialLanguage> snapshot(Registry<MaterialLanguage> registry) {
-        return registry.listElements().collect(Collectors.toUnmodifiableMap(entry -> entry.key().identifier(), Holder.Reference::value));
+        return new MaterialWords(languages(locale, entries), "", TextAnnotations.EMPTY);
     }
 
     private static List<MaterialLanguage> languages(String locale, Map<Identifier, MaterialLanguage> entries) {
@@ -270,8 +244,6 @@ public final class MaterialWords {
         Set<Identifier> ids = aliases.get(word);
         if (ids == null) ids = localized.get(word);
         if (ids == null && id != null && registry.containsKey(id)) return Set.of(id);
-        if (ids == null && !this.annotated)
-            ids = (registry == BuiltInRegistries.BLOCK ? names().blocks() : names().items()).get(word);
         return ids == null ? Set.of() : ids;
     }
 
@@ -293,42 +265,5 @@ public final class MaterialWords {
         if (words.isEmpty()) return "(?!)";
         return words.stream().sorted(Comparator.comparingInt(String::length).reversed()).map(Pattern::quote)
                 .collect(Collectors.joining("|", "(?:", ")"));
-    }
-
-    private static RegistryNames names() {
-        Language language = Language.getInstance();
-        RegistryNames cached = registryNames;
-        if (cached != null && cached.language() == language) return cached;
-        Map<String, Set<Identifier>> items = new HashMap<>();
-        Map<String, Set<Identifier>> blocks = new HashMap<>();
-        BuiltInRegistries.ITEM.forEach(item -> {
-            if (language.has(item.getDescriptionId()))
-                add(items, language.getOrDefault(item.getDescriptionId()), BuiltInRegistries.ITEM.getKey(item));
-        });
-        BuiltInRegistries.BLOCK.forEach(block -> {
-            if (block instanceof EntityBlock && language.has(block.getDescriptionId()))
-                add(blocks, language.getOrDefault(block.getDescriptionId()), BuiltInRegistries.BLOCK.getKey(block));
-        });
-        cached = new RegistryNames(language, items, blocks);
-        registryNames = cached;
-        return cached;
-    }
-
-    private record RegistryNames(Language language, Map<String, Set<Identifier>> items,
-                                 Map<String, Set<Identifier>> blocks) {
-    }
-
-    private static final class Defaults {
-        private static final MaterialWords WORDS = new MaterialWords(List.of(load("en_us"), load("zh_cn")), "", null);
-
-        private static MaterialLanguage load(String locale) {
-            String path = "/data/psychic/psychic/material_language/" + locale + ".json";
-            try (InputStream stream = Objects.requireNonNull(MaterialWords.class.getResourceAsStream(path), path);
-                 InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-                return MaterialLanguage.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow();
-            } catch (IOException error) {
-                throw new UncheckedIOException(error);
-            }
-        }
     }
 }

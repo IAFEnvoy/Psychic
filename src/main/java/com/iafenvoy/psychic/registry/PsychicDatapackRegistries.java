@@ -14,6 +14,5 @@ public final class PsychicDatapackRegistries {
         event.dataPackRegistry(PsychicResourceKeys.SPIRIT_MODULE, SpiritModule.CODEC);
         event.dataPackRegistry(PsychicResourceKeys.MODULE_BINDING, SpiritModuleBinding.CODEC);
         event.dataPackRegistry(PsychicResourceKeys.SPIRIT, SpiritDefinition.CODEC);
-        event.dataPackRegistry(PsychicResourceKeys.MATERIAL_LANGUAGE, MaterialLanguage.CODEC);
     }
 }

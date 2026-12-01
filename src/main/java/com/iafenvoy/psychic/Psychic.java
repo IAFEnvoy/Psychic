@@ -20,6 +20,7 @@ public final class Psychic {
 
         PsychicAbilityTypes.REGISTRY.register(bus);
         PsychicActionTypes.REGISTRY.register(bus);
+        PsychicAnnotationProcessors.REGISTRY.register(bus);
         PsychicAttachments.REGISTRY.register(bus);
         PsychicBlockActions.REGISTRY.register(bus);
         PsychicBlockConditions.REGISTRY.register(bus);

@@ -1,4 +1,4 @@
-package com.iafenvoy.psychic.network;
+package com.iafenvoy.psychic.data.material;
 
 import com.iafenvoy.assistant.client.RegistryTextNames;
 import com.iafenvoy.assistant.text.TextAnnotations.Candidate;
@@ -32,7 +32,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-final class SpiritCallRegistries {
+public final class SpiritCallRegistries {
     private static final RegistryAccess BUILTIN = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
     private static final List<Source<?>> SOURCES = List.of(
             named(Registries.ITEM, Item::getDescriptionId),
@@ -55,29 +55,24 @@ final class SpiritCallRegistries {
             new Source<>(Registries.BANNER_PATTERN, (id, pattern) -> Stream.concat(Stream.of(pattern.translationKey()),
                     Arrays.stream(DyeColor.values()).map(color -> pattern.translationKey() + "." + color.getName())))
     );
-    private static final Map<Identifier, Source<?>> BY_ID = SOURCES.stream()
-            .collect(Collectors.toUnmodifiableMap(source -> source.key().identifier(), Function.identity()));
+    private static final Map<Identifier, Source<?>> BY_ID = SOURCES.stream().collect(Collectors.toUnmodifiableMap(source -> source.key().identifier(), Function.identity()));
 
     private SpiritCallRegistries() {
     }
 
-    static void collect(List<Name> names, RegistryAccess access, Language language, Set<ResourceKey<Level>> dimensions,
-                        List<Identifier> structures, List<Identifier> structureTags) {
+    public static void collect(List<Name> names, RegistryAccess access, Language language, Set<ResourceKey<Level>> dimensions, List<Identifier> structures, List<Identifier> structureTags) {
         for (Source<?> source : SOURCES) source.collect(names, access, language);
         for (ResourceKey<Level> dimension : dimensions) {
             Identifier id = dimension.identifier();
-            RegistryTextNames.translated(language, Registries.DIMENSION.identifier(), id, false, id.toLanguageKey("dimension"))
-                    .ifPresent(names::add);
+            RegistryTextNames.translated(language, Registries.DIMENSION.identifier(), id, false, id.toLanguageKey("dimension")).ifPresent(names::add);
         }
         for (Identifier id : structures)
-            RegistryTextNames.translated(language, Registries.STRUCTURE.identifier(), id, false, id.toLanguageKey("structure"))
-                    .ifPresent(names::add);
+            RegistryTextNames.translated(language, Registries.STRUCTURE.identifier(), id, false, id.toLanguageKey("structure")).ifPresent(names::add);
         for (Identifier id : structureTags)
-            RegistryTextNames.translated(language, Registries.STRUCTURE.identifier(), id, true,
-                    Tags.getTagTranslationKey(TagKey.create(Registries.STRUCTURE, id))).ifPresent(names::add);
+            RegistryTextNames.translated(language, Registries.STRUCTURE.identifier(), id, true, Tags.getTagTranslationKey(TagKey.create(Registries.STRUCTURE, id))).ifPresent(names::add);
     }
 
-    static boolean exists(ServerLevel level, Candidate candidate) {
+    public static boolean exists(ServerLevel level, Candidate candidate) {
         if (candidate.registry().equals(Registries.DIMENSION.identifier()))
             return !candidate.tag() && level.getServer().levelKeys().contains(ResourceKey.create(Registries.DIMENSION, candidate.id()));
         if (candidate.registry().equals(Registries.STRUCTURE.identifier()))

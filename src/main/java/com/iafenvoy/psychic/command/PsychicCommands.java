@@ -158,7 +158,7 @@ public final class PsychicCommands {
         if (action.isEmpty()) return;
         int offset = text.indexOf(action, start);
         TextAnnotations annotations = mentions.slice(offset, offset + action.length());
-        SpiritTaskRouter.route(player, targets, action, MaterialWords.forPlayer(player, action, annotations), annotations);
+        SpiritTaskRouter.route(player, targets, action, MaterialWords.fromAnnotations(action, annotations), annotations);
     }
 
     public static Optional<SpiritTarget> selected(ServerPlayer player, List<SpiritTarget> targets) {

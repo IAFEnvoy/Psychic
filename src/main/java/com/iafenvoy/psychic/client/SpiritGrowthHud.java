@@ -3,7 +3,9 @@ package com.iafenvoy.psychic.client;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.storage.SpiritStorages;
-import com.iafenvoy.psychic.network.SpiritGrowthNetwork;
+import com.iafenvoy.psychic.network.payload.SpiritGrowthS2CPayload;
+import com.iafenvoy.psychic.network.payload.SpiritGrowthS2CPayload.Entry;
+import com.iafenvoy.psychic.spirit.SpiritProgression;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,37 +16,31 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 import java.util.List;
-import java.util.Optional;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class SpiritGrowthHud {
-    private static final SpiritGrowthNetwork.Update EMPTY = new SpiritGrowthNetwork.Update(Optional.empty(), List.of());
-    private static SpiritGrowthNetwork.Update state = EMPTY;
+    private static SpiritGrowthS2CPayload state = SpiritGrowthS2CPayload.EMPTY;
 
     private SpiritGrowthHud() {
     }
 
-    @SubscribeEvent
-    public static void register(RegisterClientPayloadHandlersEvent event) {
-        event.register(SpiritGrowthNetwork.Update.TYPE, (update, context) -> context.enqueueWork(() -> {
-            if (Minecraft.getInstance().getConnection() == context.listener()) state = update;
-        }));
+    public static void update(SpiritGrowthS2CPayload update) {
+        state = update;
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
-        state = EMPTY;
+        state = SpiritGrowthS2CPayload.EMPTY;
     }
 
     @SubscribeEvent
     public static void render(RenderGuiEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.options.hideGui || state.selected().isEmpty()) return;
-        SpiritGrowthNetwork.Entry entry = state.entries().stream().filter(candidate -> candidate.id().equals(state.selected().get())).findFirst().orElse(null);
+        Entry entry = state.entries().stream().filter(candidate -> candidate.id().equals(state.selected().get())).findFirst().orElse(null);
         if (entry == null || entry.capacity() <= 0) return;
         GuiGraphicsExtractor graphics = event.getGuiGraphics();
         int center = graphics.guiWidth() / 2;
@@ -74,9 +70,9 @@ public final class SpiritGrowthHud {
         List<Component> lines = event.getToolTip();
         lines.add(Math.min(1, lines.size()), label);
 
-        for (SpiritGrowthNetwork.Entry entry : state.entries()) {
+        for (Entry entry : state.entries()) {
             if (!entry.id().equals(spirit.id())) continue;
-            lines.add(entry.details());
+            lines.add(new SpiritProgression.View(entry.rank(), entry.mana(), entry.capacity(), entry.experience(), entry.next()).status());
             break;
         }
     }

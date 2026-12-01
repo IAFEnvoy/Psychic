@@ -106,7 +106,7 @@ public record ContainerAbility(Optional<Direction> side) implements AbilityType 
                     pos, side1.orElse(null));
             if (container == null) return SpiritReplies.error("psychic.reply.unsupported");
 
-            MaterialSources.FetchRequest request = MaterialWords.forPlayer(player).fetchRequest(context.arguments());
+            MaterialSources.FetchRequest request = MaterialWords.defaults().fetchRequest(context.arguments());
             if (request == null && (this.mode != Mode.COUNT || !context.arguments().isBlank()))
                 return SpiritReplies.error("psychic.reply.unknown");
             if (this.mode == Mode.COUNT) return count(container, request);

@@ -22,6 +22,7 @@ import snownee.jade.api.config.IPluginConfig;
 import snownee.jade.api.theme.IThemeHelper;
 import snownee.jade.api.ui.*;
 import snownee.jade.api.view.ProgressView;
+import snownee.jade.overlay.RayTracing;
 
 import java.util.Locale;
 
@@ -32,6 +33,8 @@ final class PsychicJadeClient {
     static void register(IWailaClientRegistration registration) {
         registration.registerBlockComponent(new GrowthComponent<>(), Block.class);
         registration.registerEntityComponent(new GrowthComponent<>(), SpiritEntity.class);
+        RayTracing.INSTANCE.entityFilter = RayTracing.INSTANCE.entityFilter.and(entity ->
+                !(entity instanceof SpiritEntity spirit && spirit.isMounted()));
         registration.addRayTraceCallback((hit, accessor, original) -> {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player == null) return accessor;
@@ -43,7 +46,8 @@ final class PsychicJadeClient {
             Vec3 end = eye.add(player.getLookAngle().scale(range));
             EntityHitResult spirit = ProjectileUtil.getEntityHitResult(player, eye, end,
                     player.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1),
-                    entity -> entity instanceof SpiritEntity && !entity.isRemoved(), range * range);
+                    entity -> entity instanceof SpiritEntity companion && !companion.isRemoved() && !companion.isMounted(),
+                    range * range);
             if (spirit == null) return accessor;
             return registration.entityAccessor().level(player.level()).player(player)
                     .hit(spirit).entity(spirit.getEntity()).serverConnected(registration.isServerConnected())

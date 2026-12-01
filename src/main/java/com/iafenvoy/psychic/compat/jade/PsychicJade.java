@@ -20,30 +20,8 @@ public final class PsychicJade implements IWailaPlugin {
 
     @Override
     public void register(IWailaCommonRegistration registration) {
-        registration.registerBlockDataProvider(new IServerDataProvider<>() {
-            @Override
-            public @NonNull Identifier getUid() {
-                return ID;
-            }
-
-            @Override
-            public void appendServerData(@NonNull CompoundTag data, BlockAccessor accessor) {
-                if (accessor.getBlockEntity() != null)
-                    append(data, accessor, new SpiritTarget.Fixed(accessor.getBlockEntity()));
-            }
-        }, BlockEntity.class);
-        registration.registerEntityDataProvider(new IServerDataProvider<>() {
-            @Override
-            public @NonNull Identifier getUid() {
-                return ID;
-            }
-
-            @Override
-            public void appendServerData(@NonNull CompoundTag data, EntityAccessor accessor) {
-                if (accessor.getEntity() instanceof SpiritEntity spirit)
-                    append(data, accessor, new SpiritTarget.Carried(spirit.stack()));
-            }
-        }, SpiritEntity.class);
+        registration.registerBlockDataProvider(BlockDataProvider.INSTANCE, BlockEntity.class);
+        registration.registerEntityDataProvider(EntityDataProvider.INSTANCE, SpiritEntity.class);
     }
 
     @Override
@@ -52,8 +30,8 @@ public final class PsychicJade implements IWailaPlugin {
     }
 
     private static void append(CompoundTag data, Accessor<?> accessor, SpiritTarget target) {
-        if (!(accessor.getPlayer() instanceof ServerPlayer player)
-                || target.identity().filter(state -> SpiritService.available(player, target, state)).isEmpty()) return;
+        if (!(accessor.getPlayer() instanceof ServerPlayer player) || target.identity().filter(state -> SpiritService.available(player, target, state)).isEmpty())
+            return;
         SpiritProgression.View growth = SpiritProgression.view(player.level(), target);
         if (growth == null) return;
         CompoundTag details = new CompoundTag();
@@ -61,5 +39,35 @@ public final class PsychicJade implements IWailaPlugin {
         details.putInt("mana", growth.mana());
         details.putInt("capacity", growth.capacity());
         data.put(DATA, details);
+    }
+
+    private enum BlockDataProvider implements IServerDataProvider<BlockAccessor> {
+        INSTANCE;
+
+        @Override
+        public @NonNull Identifier getUid() {
+            return ID;
+        }
+
+        @Override
+        public void appendServerData(@NonNull CompoundTag data, BlockAccessor accessor) {
+            if (accessor.getBlockEntity() != null)
+                append(data, accessor, new SpiritTarget.Fixed(accessor.getBlockEntity()));
+        }
+    }
+
+    private enum EntityDataProvider implements IServerDataProvider<EntityAccessor> {
+        INSTANCE;
+
+        @Override
+        public @NonNull Identifier getUid() {
+            return ID;
+        }
+
+        @Override
+        public void appendServerData(@NonNull CompoundTag data, EntityAccessor accessor) {
+            if (accessor.getEntity() instanceof SpiritEntity spirit)
+                append(data, accessor, new SpiritTarget.Carried(spirit.stack()));
+        }
     }
 }

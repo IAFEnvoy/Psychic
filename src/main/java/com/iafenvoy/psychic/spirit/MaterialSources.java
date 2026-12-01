@@ -58,7 +58,7 @@ public final class MaterialSources {
     }
 
     public static @Nullable Request parse(SpiritContext context) {
-        return MaterialWords.forPlayer(context.player()).request(context.arguments());
+        return MaterialWords.defaults().request(context.arguments());
     }
 
     static int range(SpiritContext context) {

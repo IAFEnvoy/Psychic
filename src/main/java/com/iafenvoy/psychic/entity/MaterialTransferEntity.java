@@ -22,12 +22,9 @@ import org.jspecify.annotations.Nullable;
  * A straight-line animation for a material transfer.
  */
 public final class MaterialTransferEntity extends Entity implements ItemSupplier {
-    private static final EntityDataAccessor<ItemStack> ITEM = SynchedEntityData.defineId(
-            MaterialTransferEntity.class, EntityDataSerializers.ITEM_STACK);
-
+    private static final EntityDataAccessor<ItemStack> ITEM = SynchedEntityData.defineId(MaterialTransferEntity.class, EntityDataSerializers.ITEM_STACK);
     private final InterpolationHandler interpolation = new InterpolationHandler(this, 2);
-    private Vec3 start = Vec3.ZERO;
-    private Vec3 end = Vec3.ZERO;
+    private Vec3 start = Vec3.ZERO, end = Vec3.ZERO;
     private int duration;
 
     public MaterialTransferEntity(EntityType<? extends MaterialTransferEntity> type, Level level) {
@@ -63,13 +60,12 @@ public final class MaterialTransferEntity extends Entity implements ItemSupplier
     @Override
     public void tick() {
         super.tick();
-        if (this.level().isClientSide()) {
+        if (this.level().isClientSide())
             this.interpolation.interpolate();
-        } else if (this.tickCount <= this.duration) {
+        else if (this.tickCount <= this.duration)
             this.setPos(this.start.lerp(this.end, (double) this.tickCount / this.duration));
-        } else if (this.tickCount > this.duration + 2) {
+        else if (this.tickCount > this.duration + 2)
             this.discard();
-        }
     }
 
     @Override

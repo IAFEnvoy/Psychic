@@ -16,5 +16,4 @@ public record TaskCargo(ItemResource resource, int amount, int experiencePerItem
             Codec.intRange(0, 10_000_000).optionalFieldOf("experience_per_item", 0).forGetter(TaskCargo::experiencePerItem)
     ).apply(i, TaskCargo::new));
     public static final Codec<List<TaskCargo>> CONTENTS_CODEC = CODEC.listOf(1, 64);
-
 }
