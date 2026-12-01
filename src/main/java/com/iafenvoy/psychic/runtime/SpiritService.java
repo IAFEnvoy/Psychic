@@ -14,7 +14,6 @@ import com.iafenvoy.psychic.data.ability.StrikeAbility;
 import com.iafenvoy.psychic.data.action.AssistAction;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.event.SpiritAccessEvent;
-import com.iafenvoy.psychic.data.SpiritModules;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import com.iafenvoy.psychic.runtime.task.SpiritTasks;
 import com.iafenvoy.saturn.data.ability.Ability;

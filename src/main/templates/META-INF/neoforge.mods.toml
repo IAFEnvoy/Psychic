@@ -1,17 +1,11 @@
-
 license="${mod_license}"
 
 [[mods]] #mandatory
-
 modId="${mod_id}" #mandatory
-
 version="${mod_version}" #mandatory
-
 displayName="${mod_name}" #mandatory
 logoFile="logo.png"
-
 authors="IAFEnvoy"
-
 description='''
 Make items alive
 '''
@@ -23,43 +17,43 @@ config="${mod_id}.mixins.json"
 #file="META-INF/accesstransformer.cfg"
 
 [[dependencies.${mod_id}]] #optional
-    modId="neoforge" #mandatory
-    type="required" #mandatory
-    versionRange="[${neo_version},)" #mandatory
-    ordering="NONE"
-    side="BOTH"
+modId="neoforge" #mandatory
+type="required" #mandatory
+versionRange="[${neo_version},)" #mandatory
+ordering="NONE"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="minecraft"
-    type="required"
-    versionRange="${minecraft_version_range}"
-    ordering="NONE"
-    side="BOTH"
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="assistant_core"
-    type="required"
-    versionRange="[${assistant_core_version},)"
-    ordering="AFTER"
-    side="BOTH"
+modId="assistant_core"
+type="required"
+versionRange="[${assistant_core_version},)"
+ordering="AFTER"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="saturn"
-    type="required"
-    versionRange="[${saturn_version},)"
-    ordering="AFTER"
-    side="BOTH"
+modId="saturn"
+type="required"
+versionRange="[${saturn_version},)"
+ordering="AFTER"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="jupiter"
-    type="required"
-    versionRange="[${jupiter_version},)"
-    ordering="AFTER"
-    side="BOTH"
+modId="jupiter"
+type="required"
+versionRange="[${jupiter_version},)"
+ordering="AFTER"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="kubejs"
-    type="optional"
-    versionRange="[26.1.2-8.0.8,)"
-    ordering="NONE"
-    side="BOTH"
+modId="kubejs"
+type="optional"
+versionRange="[26.1.2-8.0.8,)"
+ordering="NONE"
+side="BOTH"

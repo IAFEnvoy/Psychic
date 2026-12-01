@@ -1,52 +1,61 @@
 # Psychic
 
-[简体中文](README.zh-CN.md)
+Psychic turns tools, weapons, and machines into companions. Give them names and put a `!` before your orders in
+Minecraft chat to send them to work or call them back to you.
 
-Psychic brings weapons, tools and machines to life. Awaken several companions, give each a name, and send private orders through ordinary chat.
+## Features
 
-## Install and build
+- **Flying companions.** Awakened tools can hover beside you, fly freely nearby, or ride on your back.
+- **Combat and tool work.** Swords can fight alongside you and bring back drops from mobs they kill. Pickaxes can mine
+  blocks, and tools can fetch materials from nearby containers.
+- **Workshop automation.** Furnaces can collect ingredients and fuel, smelt incoming materials, and return the output
+  to the source container. Containers can hand over supplies, some blocks can report redstone signals, and bells can
+  ring on command.
+- **Mana and progression.** Flight and tasks can spend mana, which recovers over time. Some tasks award experience,
+  and leveling up increases mana capacity and recovery.
+- **Data Driven.** Everything can be configured via datapack, with various [built-in behaviors](https://docs.iafenvoy.com/docs/mod/psychic/behaviors).
 
-- Minecraft 26.1.2 and NeoForge 26.1.2.129
-- Saturn 1.4-beta.1 on the client and server
-- Jupiter 2.4.2 on the client and server
-- KubeJS 26.1.2-8.0.8 for optional server scripts
+## Quick Start
 
-Install the Psychic, Saturn, and Jupiter JARs in `mods/` on both the client and server. The Psychic JAR includes Assistant Core 1.0-beta.1 through NeoForge Jar-in-Jar.
+### Awaken your first companion
 
-To build from source, clone with `--recurse-submodules` or run `git submodule update --init --recursive` in an existing checkout. Build with Java 25 and `./gradlew build`. The bundled Psychic JAR is in `build/libs/`.
+1. Hold a sword in your main hand and run `/psychic awaken`. The command requires cheats in single-player or operator
+   permissions on a server. The player who awakens the sword becomes its owner and can give it orders.
+2. Run `/psychic name Blade` to name your sword. Press **Q** while holding it to make it hover beside you. You can also
+   type `!Blade hover` in chat.
+3. Type `!Blade back` to call it back to your back. Once it has landed, empty your main hand and run `/psychic equip`
+   to pick the sword up again.
 
-## Development test mod
+### Give a furnace an order
 
-Run `./gradlew runTestClient` or `./gradlew runTestServer` to load `psychic_test` alongside Psychic in a dedicated run directory. Use `./gradlew testModJar` to build the test mod for another NeoForge instance. [Test data and scenarios](src/test-mod/README.md)
+1. Look at a furnace within reach and run `/psychic awaken block`.
+2. Put at least eight raw iron and some coal in an ordinary barrel next to the furnace.
+3. Look at the furnace again and type `!this smelt 8 minecraft:raw_iron` in chat. It collects the raw iron and fuel, then
+   leaves the ingots in its output slot.
 
-## Awaken and command a spirit
+To keep smelting future batches, look at the furnace and send `!this watch smelt minecraft:barrel minecraft:raw_iron`.
+It checks nearby barrels for raw iron and puts the ingots back in the source barrel.
 
-Only the owner can name, select, or command a spirit. An awakened block retains its owner when dropped and placed again. Datapacks can define how players awaken items and blocks through Saturn actions.
+Use `/psychic list` to see your companions and `/psychic select <number or name>` to switch between them.
 
-- Operators can hold one supported item in their main hand and run `/psychic awaken`, or look at a supported block entity and run `/psychic awaken block`. The command awakens it immediately and assigns the operator as its owner.
-- Use `/psychic list`, `/psychic select <number or name>` and `/psychic name <name>` to manage your stowed and flying spirits and nearby machines. Name a sword `Blade` and send `!Blade hover`. Use `!team back` to recall your companions.
-- Look at an awakened furnace you own and name it with `/psychic block name Forge`. Address it by name with `!Forge status`.
-- Call companions by their in-game item or block names. `!Furnace smelt 8 minecraft:raw_iron` gives each matching furnace within reach its own order for eight raw iron. Use a unique custom name or look at a furnace and use `!this` to address one.
-- Add or remove an alias with `/psychic block alias add Smelter` or `/psychic block alias remove Smelter` while looking at the machine. Use `/psychic alias add <name>` and `/psychic alias remove <name>` for the selected spirit. An alias works in chat and in `/psychic select`. Replies display the primary name.
-- Look at an idle awakened furnace and send `!this smelt 8 minecraft:raw_iron`. The furnace looks for ingredients and fuel in nearby containers and can use your main inventory for missing ingredients. The output stays in the furnace. Use `!this cancel` to cancel an incoming load or stop tracking a running order.
-- Ask a sword, pickaxe, or axe to fetch materials with `!Blade fetch 8 minecraft:raw_iron` or `!fetch 8 minecraft:raw_iron` for the selected companion. It visits nearby containers and delivers the materials to your inventory.
+[Player guide](https://docs.iafenvoy.com/docs/mod/psychic/play)
 
-Use `!hover` to summon the selected companion, `!fly` to let it wander nearby, and `!back` to recall it. Companions fly in an arc between the player's back and the air, holding their original items throughout. Awakened items stow themselves when put away. Up to four companions can be mounted or flying. With an empty main hand, use `/psychic equip` to take the selected companion off your back.
+## Developer Guide
 
-Select a pickaxe companion, aim at a block in reach, and use `!mine` to send it to the block. A sword can assist when you hit a nearby hostile mob in melee. When a spirit sword gets the killing blow on a mob, it carries the loot back. Its storage holds up to nine stacks by default. Excess drops stay at the kill site, and stored loot waits for space in your inventory.
+- **Data packs** define which items and block entities can awaken, bind task modules, and configure mana and growth.
+  Modpacks can set up survival awakening rules with Saturn actions and conditions.
+- **Resource packs** configure item models and their poses while hovering, flying, or riding on a player's back.
+- **Java and KubeJS** let you add custom actions, including tasks that run over multiple ticks.
 
-## Tool and block abilities
+[Extension guide and examples](https://docs.iafenvoy.com/docs/mod/psychic/extensions)
 
-Use `!this` while looking at an awakened block to address it individually.
+## Notes & FAQ
 
-| Companion | What to ask it to do |
-| --- | --- |
-| Axe, hoe, shovel, shears | Aim at a block or animal within reach, then use `!strip log`, `!till`, `!make path`, `!trim`, or `!shear` with the matching companion selected. |
-| Chest, trapped chest, barrel, shulker box, hopper, shelf | Use `!this inventory` to check occupied slots, `!this inventory minecraft:iron_ingot` to count ingots, or `!this give me 4 minecraft:iron_ingot` and `!this store 4 minecraft:iron_ingot` to move an exact amount. |
-| Dispenser, dropper, crafter | Fill the machine and use `!this pulse` to activate it once. These blocks also accept the inventory commands. |
-| Jukebox | Insert a record and use `!this play record`, `!this now playing`, `!this stop playback`, or `!this eject record`. |
-| Lectern, ender chest, enchanting table, beacon, daylight detector | Use `!this press` to perform the normal empty-hand interaction. |
-
-Use `!this read redstone` to query the incoming signal from any awakened block in this table.
-
-[Documentation](https://docs.iafenvoy.com/en/docs/mod/psychic/) · [Extension guide](https://docs.iafenvoy.com/en/docs/mod/psychic/extensions)
+- **Why is my companion ignoring me?** Only its owner can give it orders. In chat, use `!` followed by its name and the
+  order. To command an awakened block you own, look at it within reach and use `!this` followed by the order.
+- **Why did my tool drop when I pressed Q?** Launching on drop is enabled by default and can be turned off by the server.
+  Up to four companions can be flying or riding on your back at once. A tool that cannot take off drops normally.
+- **Why can't the furnace find materials or fuel?** Put them in a loaded, ordinary container within eight blocks of the
+  furnace with the default settings. Awakened containers supply items only when ordered to give them out.
+- **Do I need an AI API key?** Built-in orders work offline. Free chat and AI fallback use a server-configured model,
+  which requires an API key by default. [Chat and AI settings](https://docs.iafenvoy.com/docs/mod/psychic/chat)
