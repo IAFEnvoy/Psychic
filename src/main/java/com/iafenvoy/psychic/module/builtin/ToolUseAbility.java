@@ -1,21 +1,20 @@
 package com.iafenvoy.psychic.module.builtin;
 
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.api.SpiritAction;
-import com.iafenvoy.psychic.api.SpiritContext;
-import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.api.TaskPolicy;
+import com.iafenvoy.psychic.api.*;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.spirit.SpiritCompanions;
 import com.iafenvoy.psychic.spirit.SpiritProgression;
 import com.iafenvoy.psychic.spirit.SpiritService;
 import com.iafenvoy.saturn.data.ability.Ability;
 import com.iafenvoy.saturn.data.ability.AbilityType;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -53,16 +52,15 @@ public record ToolUseAbility(List<ItemAbility> itemAbilities) implements Ability
 
     private boolean matches(BlockState state, UseOnContext use, Optional<ItemAbility> operation) {
         ItemStack stack = use.getItemInHand();
-        return this.itemAbilities.stream().filter(ability -> stack.canPerformAction(ability)
-                        && state.getToolModifiedState(use, ability, true) != null)
+        return this.itemAbilities.stream().filter(ability -> stack.canPerformAction(ability) && state.getToolModifiedState(use, ability, true) != null)
                 .findFirst().filter(ability -> operation.isEmpty() || ability == operation.get()).isPresent();
     }
 
     public record Action(Holder<Ability> ability, Optional<ItemAbility> operation) implements SpiritAction {
-        public static final MapCodec<Action> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+        public static final MapCodec<Action> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Ability.CODEC.fieldOf("ability").forGetter(Action::ability),
                 ITEM_ABILITY.optionalFieldOf("item_ability").forGetter(Action::operation)
-        ).apply(instance, Action::new));
+        ).apply(i, Action::new));
 
         @Override
         public MapCodec<Action> codec() {
@@ -80,58 +78,57 @@ public record ToolUseAbility(List<ItemAbility> itemAbilities) implements Ability
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             if (!(context.target() instanceof SpiritTarget.Carried target)
                     || !(this.ability.value().type() instanceof ToolUseAbility settings))
-                return Result.error("psychic.reply.unsupported");
-            if (!AbilityAccess.bound(context, this.ability)) return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.reply.unsupported");
+            if (!AbilityAccess.bound(context, this.ability)) return SpiritReplies.error("psychic.reply.access");
             ServerPlayer player = context.player();
             ServerLevel level = context.level();
             if (!(player.pick(player.blockInteractionRange(), 1, false) instanceof BlockHitResult hit)
                     || hit.getType() != HitResult.Type.BLOCK || hit.isWorldBorderHit())
-                return Result.error("psychic.reply.no_block");
+                return SpiritReplies.error("psychic.reply.no_block");
             BlockPos pos = hit.getBlockPos();
-            if (!AbilityAccess.at(context, USE, pos)) return Result.error("psychic.reply.access");
+            if (!AbilityAccess.at(context, USE, pos)) return SpiritReplies.error("psychic.reply.access");
             BlockState state = level.getBlockState(pos);
             if (!settings.matches(state, new UseOnContext(level, player, InteractionHand.MAIN_HAND, target.stack(), hit),
                     this.operation))
-                return Result.error("psychic.ability.tool.no_effect");
+                return SpiritReplies.error("psychic.ability.tool.no_effect");
             SpiritEntity spirit = SpiritCompanions.deploy(player, target);
             if (spirit == null) return SpiritCompanions.deploymentError(player);
             Vec3 destination = hit.getLocation().add(hit.getDirection().getUnitVec3().scale(0.55));
             if (!spirit.flyTo(context, player.blockInteractionRange() + 2,
                     () -> level.hasChunkAt(pos) && level.getBlockState(pos) == state ? destination : null,
                     arrived -> {
-                        Result result = arrived ? this.use(context, settings, spirit, hit, state)
-                                : Result.error("psychic.reply.failed");
-                        if (result.success()) SpiritProgression.award(context, 1);
+                        Result<Component> result = arrived ? this.use(context, settings, spirit, hit, state) : SpiritReplies.error("psychic.reply.failed");
+                        if (result.getFailure().isEmpty()) SpiritProgression.award(context, 1);
                         SpiritService.reply(player, target, result);
                     }))
-                return Result.error("psychic.reply.busy");
-            return Result.ok("psychic.reply.working");
+                return SpiritReplies.error("psychic.reply.busy");
+            return SpiritReplies.ok("psychic.reply.working");
         }
 
-        private Result use(SpiritContext context, ToolUseAbility settings, SpiritEntity spirit,
-                           BlockHitResult hit, BlockState expected) {
+        private Result<Component> use(SpiritContext context, ToolUseAbility settings, SpiritEntity spirit, BlockHitResult hit, BlockState expected) {
             ServerPlayer player = context.player();
             ServerLevel level = context.level();
             BlockPos pos = hit.getBlockPos();
             if (spirit.level() != level || !player.isWithinBlockInteractionRange(pos, 0)
                     || !AbilityAccess.bound(context, this.ability) || !AbilityAccess.at(context, USE, pos)
                     || level.getBlockState(pos) != expected)
-                return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.reply.access");
             Vec3 inside = hit.getLocation().subtract(hit.getDirection().getUnitVec3().scale(0.02));
             BlockHitResult visible = level.clip(new ClipContext(player.getEyePosition(), inside,
                     ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
             if (visible.getType() != HitResult.Type.BLOCK || !visible.getBlockPos().equals(pos))
-                return Result.error("psychic.interaction.obstructed");
+                return SpiritReplies.error("psychic.interaction.obstructed");
             if (expected.getBlock() instanceof ChestBlock && expected.getValue(ChestBlock.TYPE) != ChestType.SINGLE
                     && !AbilityAccess.at(context, USE, pos.relative(ChestBlock.getConnectedDirection(expected))))
-                return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.reply.access");
 
             ItemStack stack = spirit.stack();
             UseOnContext use = new UseOnContext(level, player, InteractionHand.MAIN_HAND, stack, hit);
-            if (!settings.matches(expected, use, this.operation)) return Result.error("psychic.ability.tool.no_effect");
+            if (!settings.matches(expected, use, this.operation))
+                return SpiritReplies.error("psychic.ability.tool.no_effect");
             PlayerInteractEvent.RightClickBlock event = NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(
                     player, InteractionHand.MAIN_HAND, pos, hit) {
                 @Override
@@ -141,10 +138,10 @@ public record ToolUseAbility(List<ItemAbility> itemAbilities) implements Ability
             });
             if (event.isCanceled() || event.getUseItem() == TriState.FALSE || level.getBlockState(pos) != expected
                     || player.getCooldowns().isOnCooldown(stack) || !expected.getBlock().isEnabled(level.enabledFeatures()))
-                return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.reply.access");
             InteractionResult result = stack.useOn(use);
-            return result.consumesAction() ? Result.ok("psychic.ability.tool.done")
-                    : Result.error("psychic.ability.tool.no_effect");
+            return result.consumesAction() ? SpiritReplies.ok("psychic.ability.tool.done")
+                    : SpiritReplies.error("psychic.ability.tool.no_effect");
         }
     }
 }

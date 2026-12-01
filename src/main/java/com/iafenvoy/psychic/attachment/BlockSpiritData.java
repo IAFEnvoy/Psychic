@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public final class BlockSpiritData {
-    public static final MapCodec<BlockSpiritData> CODEC = SpiritData.HOLDER_CODEC.fieldOf("storage").xmap(BlockSpiritData::new, BlockSpiritData::storage);
+    public static final MapCodec<BlockSpiritData> CODEC = SpiritData.STORAGE_CODEC.fieldOf("storage").xmap(BlockSpiritData::new, BlockSpiritData::storage);
     private final DataStorageHolder<Identifier> storage;
     private final TaskScheduler scheduler = new TaskScheduler();
     private @Nullable PendingLoad pendingLoad;

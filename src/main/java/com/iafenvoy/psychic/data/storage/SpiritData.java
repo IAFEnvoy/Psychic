@@ -13,12 +13,11 @@ import java.util.Optional;
  * Value of the item component. Updates replace the holder so ItemStack copies never share mutable storage.
  */
 public final class SpiritData {
-    public static final Codec<DataStorageHolder<Identifier>> HOLDER_CODEC =
-            Codec.lazyInitialized(() -> DataStorageHolder.codec(Identifier.CODEC));
-    public static final Codec<SpiritData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final Codec<DataStorageHolder<Identifier>> STORAGE_CODEC = DataStorageHolder.codec(Identifier.CODEC);
+    public static final Codec<SpiritData> CODEC = RecordCodecBuilder.create(i -> i.group(
             Identifier.CODEC.optionalFieldOf("block_entity_type").forGetter(SpiritData::blockType),
-            HOLDER_CODEC.fieldOf("storage").forGetter(data -> data.storage)
-    ).apply(instance, SpiritData::new));
+            STORAGE_CODEC.fieldOf("storage").forGetter(SpiritData::snapshot)
+    ).apply(i, SpiritData::new));
     public static final SpiritData EMPTY = new SpiritData(Optional.empty(), new DataStorageHolder<>());
     private final Optional<Identifier> blockType;
     private final DataStorageHolder<Identifier> storage;

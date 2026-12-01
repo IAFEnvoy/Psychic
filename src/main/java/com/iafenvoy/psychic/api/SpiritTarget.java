@@ -37,8 +37,7 @@ public sealed interface SpiritTarget {
     }
 
     default SpiritState state() {
-        return this.storage(SpiritStorages.STATE, SpiritStorages.State.class).map(SpiritStorages.State::value)
-                .orElse(SpiritState.DEFAULT);
+        return this.storage(SpiritStorages.STATE, SpiritStorages.State.class).map(SpiritStorages.State::value).orElse(SpiritState.DEFAULT);
     }
 
     default void state(SpiritState value) {

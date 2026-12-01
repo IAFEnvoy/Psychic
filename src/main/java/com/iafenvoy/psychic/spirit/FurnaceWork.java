@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.spirit;
 
-import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritContext;
+import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.attachment.BlockSpiritData;
@@ -13,6 +13,7 @@ import com.iafenvoy.psychic.mixin.FurnaceAccessor;
 import com.iafenvoy.psychic.spirit.MaterialSources.Plan;
 import com.iafenvoy.psychic.task.SpiritTasks;
 import com.iafenvoy.psychic.task.TaskScheduler;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,23 +47,23 @@ public final class FurnaceWork {
     private FurnaceWork() {
     }
 
-    public static Result start(SpiritContext context, FurnaceBlockEntity furnace) {
+    public static Result<Component> start(SpiritContext context, FurnaceBlockEntity furnace) {
         ServerPlayer player = context.player();
         SpiritTarget.Fixed target = new SpiritTarget.Fixed(furnace);
         if (busy(furnace) || BlockSpiritData.existing(furnace).filter(BlockSpiritData::hasSmeltingTask).isPresent())
-            return Result.error("psychic.furnace.busy");
+            return SpiritReplies.error("psychic.furnace.busy");
         SpiritContext.Task task = context.task().orElseThrow();
         BlockSpiritData.existing(furnace).ifPresent(runtime -> runtime.scheduler().cancel(task.id()));
         MaterialSources.Request request = MaterialSources.parse(context);
-        if (request == null) return Result.error("psychic.furnace.usage");
+        if (request == null) return SpiritReplies.error("psychic.furnace.usage");
 
         IngredientCheck input = ingredients(context, request);
         Plan plan = input.plan();
         if (plan == null)
-            return Result.error(input.missingRecipe() ? "psychic.furnace.recipe" : "psychic.furnace.materials");
+            return SpiritReplies.error(input.missingRecipe() ? "psychic.furnace.recipe" : "psychic.furnace.materials");
         int amount = input.count();
         LoadCheck check = validate(player.level(), furnace, plan.resource().toStack(), amount);
-        if (!check.result().success()) return check.result();
+        if (check.result().getFailure().isPresent()) return check.result();
 
         Vec3 destination = furnace.getBlockPos().getCenter();
         FuelCheck fuelCheck = fuelPlan(context, furnace, plan, amount, check.burnTicks(), destination);
@@ -70,7 +71,7 @@ public final class FurnaceWork {
 
         Plan fuel = fuelCheck.plan();
         Smelting work = new Smelting(context, furnace, plan, fuel, amount);
-        if (!SpiritTasks.submit(context, work)) return Result.error("psychic.furnace.busy");
+        if (!SpiritTasks.submit(context, work)) return SpiritReplies.error("psychic.furnace.busy");
         PendingLoad pending = animateLoad(player.level(), task.id(), plan, fuel, destination);
         BlockSpiritData runtime = BlockSpiritData.of(furnace);
         runtime.pendingLoad(pending);
@@ -81,7 +82,7 @@ public final class FurnaceWork {
             if (work.loadResult != null) return work.loadResult;
             work.replyOnLoad = true;
         }
-        return Result.ok("psychic.furnace.loading", amount, plan.resource().toStack().getHoverName());
+        return SpiritReplies.ok("psychic.furnace.loading", amount, plan.resource().toStack().getHoverName());
     }
 
     private static IngredientCheck ingredients(SpiritContext context, MaterialSources.Request request) {
@@ -125,12 +126,12 @@ public final class FurnaceWork {
         List<MaterialSources.Source> sources = MaterialSources.nearMachine(context);
         try (Transaction simulate = Transaction.openRoot()) {
             if (!ingredients.extract(amount, simulate))
-                return new FuelCheck(null, Result.error("psychic.furnace.materials"));
+                return new FuelCheck(null, SpiritReplies.error("psychic.furnace.materials"));
             Plan fuel = MaterialSources.plan(sources, (resource, source) -> {
                 int travelTicks = Math.max(ingredientDelay, travelTime(source, destination));
                 return fuelAmount(level, furnace, resource, fuelShortfall(level, furnace, burnTicks, travelTicks));
             }, simulate);
-            return fuel == null ? new FuelCheck(null, Result.error("psychic.furnace.fuel")) : new FuelCheck(fuel, null);
+            return fuel == null ? new FuelCheck(null, SpiritReplies.error("psychic.furnace.fuel")) : new FuelCheck(fuel, null);
         }
     }
 
@@ -179,7 +180,7 @@ public final class FurnaceWork {
         if ((!output.isEmpty() && !ItemStack.isSameItemSameComponents(output, result)) || (long) result.getCount() * amount > room)
             return LoadCheck.error("psychic.furnace.output");
 
-        return new LoadCheck(Result.ok("psychic.furnace.started", amount, material.getHoverName()), result,
+        return new LoadCheck(SpiritReplies.ok("psychic.furnace.started", amount, material.getHoverName()), result,
                 (long) recipe.get().value().cookingTime() * amount);
     }
 
@@ -206,30 +207,30 @@ public final class FurnaceWork {
         return amount <= space ? (int) amount : 0;
     }
 
-    static Result load(SpiritContext context, AbstractFurnaceBlockEntity furnace, SpiritTarget.Fixed target,
-                       Plan plan, @Nullable Plan fuel, int amount) {
-        if (busy(furnace)) return Result.error("psychic.furnace.busy");
+    static Result<Component> load(SpiritContext context, AbstractFurnaceBlockEntity furnace, SpiritTarget.Fixed target,
+                                  Plan plan, @Nullable Plan fuel, int amount) {
+        if (busy(furnace)) return SpiritReplies.error("psychic.furnace.busy");
         ItemStack material = plan.resource().toStack();
         ServerLevel level = context.level();
         LoadCheck check = validate(level, furnace, material, amount);
-        if (!check.result().success()) return check.result();
+        if (check.result().getFailure().isPresent()) return check.result();
         ResourceHandler<ItemResource> handler = level.getCapability(Capabilities.Item.BLOCK, furnace.getBlockPos(), Direction.UP);
-        if (handler == null) return Result.error("psychic.reply.failed");
+        if (handler == null) return SpiritReplies.error("psychic.reply.failed");
         int outputCount = furnace.getItem(OUTPUT).getCount();
         try (Transaction transaction = Transaction.openRoot()) {
             long shortfall = fuelShortfall(level, furnace, check.burnTicks(), 0);
-            if (!plan.extract(amount, transaction)) return Result.error("psychic.furnace.materials");
+            if (!plan.extract(amount, transaction)) return SpiritReplies.error("psychic.furnace.materials");
             if (shortfall > 0) {
-                if (fuel == null) return Result.error("psychic.furnace.fuel");
+                if (fuel == null) return SpiritReplies.error("psychic.furnace.fuel");
                 int count = fuelAmount(level, furnace, fuel.resource(), shortfall);
                 ResourceHandler<ItemResource> side = level.getCapability(Capabilities.Item.BLOCK, furnace.getBlockPos(), FUEL_SIDE);
                 if (count == 0 || side == null || !fuel.extract(count, transaction)
                         || side.insert(fuel.resource(), count, transaction) != count)
-                    return Result.error("psychic.furnace.fuel");
+                    return SpiritReplies.error("psychic.furnace.fuel");
             }
             if (handler.insert(plan.resource(), amount, transaction) != amount)
-                return Result.error("psychic.furnace.busy");
-            if (!SpiritProgression.transfer(context, true)) return Result.error("psychic.growth.no_mana");
+                return SpiritReplies.error("psychic.furnace.busy");
+            if (!SpiritProgression.transfer(context, true)) return SpiritReplies.error("psychic.growth.no_mana");
             transaction.commit();
         }
         target.storage(SpiritStorages.FURNACE_ORDER, new SpiritStorages.Order(new FurnaceOrder(context.actor().getUUID(), material, check.output().copy(), amount, 0, outputCount,
@@ -302,7 +303,7 @@ public final class FurnaceWork {
         private final int amount;
         private final UUID spiritId;
         private boolean replyOnLoad = true;
-        private @Nullable Result loadResult;
+        private @Nullable Result<Component> loadResult;
 
         private Smelting(SpiritContext context, FurnaceBlockEntity furnace, Plan plan, @Nullable Plan fuel, int amount) {
             this.context = context;
@@ -314,7 +315,7 @@ public final class FurnaceWork {
         }
 
         private boolean loaded() {
-            return this.loadResult != null && this.loadResult.success();
+            return this.loadResult != null && this.loadResult.getFailure().isEmpty();
         }
 
         @Override
@@ -345,7 +346,7 @@ public final class FurnaceWork {
             this.loadResult = load(this.context, this.furnace, new SpiritTarget.Fixed(this.furnace),
                     this.plan, this.fuel, this.amount);
             if (this.replyOnLoad) SpiritService.reply(this.context.player(), this.context.target(), this.loadResult);
-            return !this.loadResult.success();
+            return this.loadResult.getFailure().isPresent();
         }
 
         @Override
@@ -365,7 +366,7 @@ public final class FurnaceWork {
                         reply(level, target, order, Component.translatable("psychic.task.timed_out"));
                 });
             } else if (this.context.player().isAlive() && !this.context.player().isRemoved()) {
-                SpiritService.reply(this.context.player(), target, Result.error("psychic.task.timed_out"));
+                SpiritService.reply(this.context.player(), target, SpiritReplies.error("psychic.task.timed_out"));
             }
         }
 
@@ -377,15 +378,15 @@ public final class FurnaceWork {
         }
     }
 
-    record FuelCheck(@Nullable Plan plan, @Nullable Result error) {
+    record FuelCheck(@Nullable Plan plan, @Nullable Result<Component> error) {
     }
 
     private record IngredientCheck(@Nullable Plan plan, int count, boolean missingRecipe) {
     }
 
-    record LoadCheck(Result result, ItemStack output, long burnTicks) {
+    record LoadCheck(Result<Component> result, ItemStack output, long burnTicks) {
         static LoadCheck error(String key) {
-            return new LoadCheck(Result.error(key), ItemStack.EMPTY, 0);
+            return new LoadCheck(SpiritReplies.error(key), ItemStack.EMPTY, 0);
         }
     }
 }

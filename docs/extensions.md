@@ -149,6 +149,8 @@ AI 无法确定指令时，可以在同一轮返回最多三个候选任务。�
 
 实现 `SpiritAction` 并向 `PsychicResourceKeys.ACTION_TYPE` 注册其 `MapCodec`，数据包通过 `type` 引用。使用 `SpiritContext.target()` 区分 `SpiritTarget.Carried` 与 `SpiritTarget.Fixed`。机器模组可以用自己的接口实现状态查询、切换配方和启停。
 
+`SpiritAction.execute` 返回 Saturn 的 `Result<Component>`。成功回复通过 `getData()` 读取，失败原因通过 `getFailure()` 读取。`SpiritReplies.ok` 和 `SpiritReplies.error` 可用翻译键和参数生成对应结果。
+
 支持生物发起的动作可覆盖 `SpiritAction.supportsActor`，通过 `SpiritContext.actor()` 获取发起者。`SpiritService.awakenEquipped` 可直接唤醒生物装备。
 
 使用 `SpiritTarget.names()` 和 `names(SpiritNames)` 统一读写命名数据。`SpiritNames` 封装有序名称列表，第一项为主名，其余为别名。

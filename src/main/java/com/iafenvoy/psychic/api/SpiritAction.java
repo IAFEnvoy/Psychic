@@ -3,6 +3,7 @@ package com.iafenvoy.psychic.api;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.registry.PsychicRegistries;
 import com.iafenvoy.psychic.spirit.MaterialWords;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.network.chat.Component;
@@ -13,14 +14,14 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 public interface SpiritAction {
-    Codec<SpiritAction> CODEC = Codec.lazyInitialized(() ->
-            PsychicRegistries.ACTION_TYPES.byNameCodec().dispatch(SpiritAction::codec, codec -> codec));
+    Codec<SpiritAction> CODEC = PsychicRegistries.ACTION_TYPES.byNameCodec().dispatch(SpiritAction::codec, Function.identity());
 
     MapCodec<? extends SpiritAction> codec();
 
-    Result execute(SpiritContext context);
+    Result<Component> execute(SpiritContext context);
 
     /**
      * Validate the syntax of textual task arguments without changing the world.
@@ -62,15 +63,5 @@ public interface SpiritAction {
 
     default @Nullable Goal createGoal(SpiritEntity entity) {
         return null;
-    }
-
-    record Result(boolean success, Component message) {
-        public static Result ok(String key, Object... arguments) {
-            return new Result(true, Component.translatable(key, arguments));
-        }
-
-        public static Result error(String key, Object... arguments) {
-            return new Result(false, Component.translatable(key, arguments));
-        }
     }
 }

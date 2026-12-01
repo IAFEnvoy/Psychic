@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.spirit;
 
-import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritContext;
+import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget.Carried;
 import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.data.TaskCargo;
@@ -10,6 +10,7 @@ import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.entity.SpiritEntity.FlightLeg;
 import com.iafenvoy.psychic.entity.SpiritEntity.FlightProgress;
 import com.iafenvoy.psychic.task.SpiritTasks;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,30 +26,30 @@ public final class MaterialFetch {
     private MaterialFetch() {
     }
 
-    public static Result start(SpiritContext context) {
-        if (!(context.target() instanceof Carried target)) return Result.error("psychic.reply.unsupported");
+    public static Result<Component> start(SpiritContext context) {
+        if (!(context.target() instanceof Carried target)) return SpiritReplies.error("psychic.reply.unsupported");
         if (target.storage(SpiritStorages.CARGO, SpiritStorages.Cargo.class).isPresent())
-            return Result.error("psychic.fetch.carrying");
+            return SpiritReplies.error("psychic.fetch.carrying");
         MaterialSources.FetchRequest request = MaterialWords.forPlayer(context.player()).fetchRequest(context.arguments());
-        if (request == null) return Result.error("psychic.fetch.usage");
+        if (request == null) return SpiritReplies.error("psychic.fetch.usage");
         int range = MaterialSources.range(context);
-        if (range == 0) return Result.error("psychic.reply.unsupported");
+        if (range == 0) return SpiritReplies.error("psychic.reply.unsupported");
         Vec3 origin = context.player().getEyePosition();
         List<MaterialSources.Source> sources = MaterialSources.nearby(context, origin, range, null);
         List<MaterialSources.Pickup> plan = MaterialSources.fetchPlan(request, sources);
-        if (plan.isEmpty()) return Result.error("psychic.fetch.missing");
+        if (plan.isEmpty()) return SpiritReplies.error("psychic.fetch.missing");
         try (Transaction transaction = Transaction.openRoot()) {
             PlayerInventoryWrapper inventory = PlayerInventoryWrapper.of(context.player());
             for (MaterialSources.Pickup pickup : plan) {
                 if (inventory.insert(pickup.resource(), pickup.amount(), transaction) != pickup.amount())
-                    return Result.error("psychic.reply.inventory_full");
+                    return SpiritReplies.error("psychic.reply.inventory_full");
             }
         }
         SpiritEntity entity = SpiritCompanions.deploy(context.player(), target);
         if (entity == null) return SpiritCompanions.deploymentError(context.player());
         if (!SpiritTasks.submit(context, new FetchRun(context, entity, request, plan, range + 2.0)))
-            return Result.error("psychic.reply.busy");
-        return Result.ok("psychic.reply.working");
+            return SpiritReplies.error("psychic.reply.busy");
+        return SpiritReplies.ok("psychic.reply.working");
     }
 
     private static @Nullable Vec3 approach(SpiritEntity entity, MaterialSources.Source source) {
@@ -127,10 +128,10 @@ public final class MaterialFetch {
             if (this.returning) {
                 int delivered = progress == FlightProgress.ARRIVED ? deliver(this.context.player(), this.entity.stack()) : 0;
                 if (delivered == 0 || delivered < this.collected) {
-                    this.reply(Result.error("psychic.fetch.carrying"));
+                    this.reply(SpiritReplies.error("psychic.fetch.carrying"));
                 } else {
-                    this.reply(this.incomplete ? Result.error("psychic.fetch.partial", delivered, this.materialName)
-                            : Result.ok("psychic.fetch.done", delivered, this.materialName));
+                    this.reply(this.incomplete ? SpiritReplies.error("psychic.fetch.partial", delivered, this.materialName)
+                            : SpiritReplies.ok("psychic.fetch.done", delivered, this.materialName));
                 }
                 return true;
             }
@@ -143,7 +144,7 @@ public final class MaterialFetch {
                 this.incomplete = true;
             }
             if (this.collected == 0) {
-                this.reply(Result.error("psychic.fetch.failed"));
+                this.reply(SpiritReplies.error("psychic.fetch.failed"));
                 return true;
             }
             this.returning = true;
@@ -174,7 +175,7 @@ public final class MaterialFetch {
         @Override
         public void stopped(End reason) {
             if (reason == End.COMPLETE || reason == End.CANCELLED) return;
-            this.reply(Result.error(this.collected == 0 ? "psychic.fetch.failed" : "psychic.fetch.carrying"));
+            this.reply(SpiritReplies.error(this.collected == 0 ? "psychic.fetch.failed" : "psychic.fetch.carrying"));
         }
 
         @Override
@@ -183,7 +184,7 @@ public final class MaterialFetch {
                     this.collected, this.materialName));
         }
 
-        private void reply(Result result) {
+        private void reply(Result<Component> result) {
             SpiritService.reply(this.context.player(), this.context.target(), result);
         }
     }

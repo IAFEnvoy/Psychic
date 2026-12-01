@@ -11,11 +11,11 @@ import java.util.Optional;
 
 public record SpiritState(Pose pose, boolean autoAssist, Optional<SpiritGrowth> growth) {
     public static final SpiritState DEFAULT = new SpiritState(Pose.BACK, true, Optional.empty());
-    public static final MapCodec<SpiritState> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+    public static final MapCodec<SpiritState> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Pose.CODEC.optionalFieldOf("pose", Pose.BACK).forGetter(SpiritState::pose),
             Codec.BOOL.optionalFieldOf("auto_assist", true).forGetter(SpiritState::autoAssist),
             SpiritGrowth.CODEC.optionalFieldOf("growth").forGetter(SpiritState::growth)
-    ).apply(instance, SpiritState::new));
+    ).apply(i, SpiritState::new));
 
     public SpiritState posed(Pose value) {
         return new SpiritState(value, this.autoAssist, this.growth);

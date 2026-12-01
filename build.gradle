@@ -116,7 +116,6 @@ dependencies {
     implementation "curse.maven:jupiter-1072905:${jupiter_file_id}"
     implementation "curse.maven:saturn-lib-1767455:${saturn_file_id}"
     implementation jarJar("com.iafenvoy.assistant:assistant-core:" + assistantCoreVersion)
-    implementation jarJar("top.theillusivec4.curios:curios-neoforge:$curios_version")
 
     compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
 

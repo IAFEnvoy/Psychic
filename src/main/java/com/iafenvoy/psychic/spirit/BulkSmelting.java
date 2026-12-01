@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.spirit;
 
-import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritContext;
+import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.attachment.BlockSpiritData;
@@ -9,6 +9,7 @@ import com.iafenvoy.psychic.entity.MaterialTransferEntity;
 import com.iafenvoy.psychic.spirit.FurnaceWork.PendingLoad;
 import com.iafenvoy.psychic.spirit.MaterialSources.Plan;
 import com.iafenvoy.psychic.task.SpiritTasks;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -56,24 +57,24 @@ public final class BulkSmelting implements TaskExecution {
         return MaterialWords.defaults().item(arguments);
     }
 
-    public static Result start(SpiritContext context, FurnaceBlockEntity furnace) {
+    public static Result<Component> start(SpiritContext context, FurnaceBlockEntity furnace) {
         Item item = MaterialWords.forPlayer(context.player()).item(context.arguments());
-        if (item == null) return Result.error("psychic.furnace.bulk_usage");
+        if (item == null) return SpiritReplies.error("psychic.furnace.bulk_usage");
         return start(context, furnace, item, null);
     }
 
-    static Result start(SpiritContext context, FurnaceBlockEntity furnace, Item item, @Nullable Block container) {
+    static Result<Component> start(SpiritContext context, FurnaceBlockEntity furnace, Item item, @Nullable Block container) {
         if (FurnaceWork.busy(furnace)
                 || BlockSpiritData.existing(furnace).filter(BlockSpiritData::hasSmeltingTask).isPresent())
-            return Result.error("psychic.furnace.busy");
+            return SpiritReplies.error("psychic.furnace.busy");
 
         Identifier id = context.task().orElseThrow().id();
         BulkSmelting work = new BulkSmelting(context, furnace, id, item, container);
-        if (container != null && work.planIngredients() == null) return Result.ok("psychic.reply.awake");
-        if (!furnace.getItem(FurnaceWork.OUTPUT).isEmpty()) return Result.error("psychic.furnace.output");
-        if (!SpiritTasks.submit(context, work)) return Result.error("psychic.furnace.busy");
+        if (container != null && work.planIngredients() == null) return SpiritReplies.ok("psychic.reply.awake");
+        if (!furnace.getItem(FurnaceWork.OUTPUT).isEmpty()) return SpiritReplies.error("psychic.furnace.output");
+        if (!SpiritTasks.submit(context, work)) return SpiritReplies.error("psychic.furnace.busy");
         BlockSpiritData.of(furnace).bulkSmeltingTask(id);
-        return Result.ok("psychic.furnace.bulk_started");
+        return SpiritReplies.ok("psychic.furnace.bulk_started");
     }
 
     public static boolean cancel(BlockEntity block) {
@@ -115,16 +116,17 @@ public final class BulkSmelting implements TaskExecution {
             if (now < this.loading.due()) return false;
             this.loading.animations().forEach(MaterialTransferEntity::discard);
             this.loading = null;
-            Result result = FurnaceWork.load(this.context, this.furnace, this.target, current.ingredients(), current.fuel(),
+            Result<Component> result = FurnaceWork.load(this.context, this.furnace, this.target, current.ingredients(), current.fuel(),
                     current.count());
-            return !result.success() && this.finish(result);
+            return result.getFailure().isPresent() && this.finish(result);
         }
         if (FurnaceWork.order(this.target).isPresent()) {
             if (FurnaceWork.hasHeat(this.context.player().level(), this.furnace)) return false;
             FurnaceWork.clearOrder(this.target);
-            return this.finish(Result.error("psychic.furnace.fuel"));
+            return this.finish(SpiritReplies.error("psychic.furnace.fuel"));
         }
-        if (!this.hasExpectedOutput(current.output())) return this.finish(Result.error("psychic.furnace.changed"));
+        if (!this.hasExpectedOutput(current.output()))
+            return this.finish(SpiritReplies.error("psychic.furnace.changed"));
         if (this.returnAt == 0) {
             Vec3 destination = current.source().position();
             this.returning = MaterialTransferEntity.spawn(this.context.player().level(), current.output(), this.furnacePosition, destination);
@@ -132,7 +134,7 @@ public final class BulkSmelting implements TaskExecution {
             return false;
         }
         if (now < this.returnAt) return false;
-        if (!this.returnOutput(current)) return this.finish(Result.error("psychic.furnace.bulk_return_blocked"));
+        if (!this.returnOutput(current)) return this.finish(SpiritReplies.error("psychic.furnace.bulk_return_blocked"));
         this.returned += current.output().getCount();
         this.batch = null;
         this.returning = null;
@@ -143,18 +145,18 @@ public final class BulkSmelting implements TaskExecution {
     private boolean prepare() {
         if (this.container != null && !FurnaceAutomation.stillMatches(this.context, this.furnace)) return true;
         if (FurnaceWork.busy(this.furnace))
-            return this.finish(Result.error("psychic.furnace.busy"));
+            return this.finish(SpiritReplies.error("psychic.furnace.busy"));
         if (!this.furnace.getItem(FurnaceWork.OUTPUT).isEmpty())
-            return this.finish(Result.error("psychic.furnace.output"));
+            return this.finish(SpiritReplies.error("psychic.furnace.output"));
         ServerLevel level = this.context.player().level();
         Plan ingredients = this.planIngredients();
         if (ingredients != null) {
             MaterialSources.Source source = ingredients.withdrawals().getFirst().source();
             ItemStack material = ingredients.resource().toStack();
             FurnaceWork.LoadCheck check = FurnaceWork.validate(level, this.furnace, material, 1);
-            if (!check.result().success()) return this.finish(check.result());
+            if (check.result().getFailure().isPresent()) return this.finish(check.result());
             ItemStack result = check.output();
-            if (result.is(this.item)) return this.finish(Result.error("psychic.furnace.recipe"));
+            if (result.is(this.item)) return this.finish(SpiritReplies.error("psychic.furnace.recipe"));
             int count = Math.min(ingredients.amount(), Math.min(this.furnace.getMaxStackSize(material),
                     this.furnace.getMaxStackSize(result) / result.getCount()));
             FurnaceWork.FuelCheck fuel = FurnaceWork.fuelPlan(this.context, this.furnace, ingredients, count,
@@ -165,7 +167,7 @@ public final class BulkSmelting implements TaskExecution {
             return false;
         }
         if (this.container != null && this.returned == 0) return true;
-        return this.finish(Result.ok("psychic.furnace.bulk_done", this.returned));
+        return this.finish(SpiritReplies.ok("psychic.furnace.bulk_done", this.returned));
     }
 
     private @Nullable Plan planIngredients() {
@@ -196,7 +198,7 @@ public final class BulkSmelting implements TaskExecution {
         }
     }
 
-    private boolean finish(Result result) {
+    private boolean finish(Result<Component> result) {
         if (this.container == null) SpiritService.reply(this.context.player(), this.context.target(), result);
         else FurnaceAutomation.report(this.context, this.furnace, result);
         return true;
@@ -209,7 +211,7 @@ public final class BulkSmelting implements TaskExecution {
         if (this.returning != null) this.returning.discard();
         if (reason != End.COMPLETE && this.batch != null && this.loading == null)
             FurnaceWork.clearOrder(this.target);
-        if (reason == End.TIMED_OUT) this.finish(Result.error("psychic.task.timed_out"));
+        if (reason == End.TIMED_OUT) this.finish(SpiritReplies.error("psychic.task.timed_out"));
     }
 
     @Override

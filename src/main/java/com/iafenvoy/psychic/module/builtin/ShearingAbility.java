@@ -1,19 +1,18 @@
 package com.iafenvoy.psychic.module.builtin;
 
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.api.SpiritAction;
-import com.iafenvoy.psychic.api.SpiritContext;
-import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.api.TaskPolicy;
+import com.iafenvoy.psychic.api.*;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.spirit.SpiritCompanions;
 import com.iafenvoy.psychic.spirit.SpiritProgression;
 import com.iafenvoy.psychic.spirit.SpiritService;
 import com.iafenvoy.saturn.data.ability.Ability;
 import com.iafenvoy.saturn.data.ability.AbilityType;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -64,12 +63,12 @@ public record ShearingAbility(Optional<TagKey<EntityType<?>>> entityTag) impleme
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             if (!(context.target() instanceof SpiritTarget.Carried carried)
                     || !(this.ability.value().type() instanceof ShearingAbility(Optional<TagKey<EntityType<?>>> tag))
                     || !carried.stack().canPerformAction(ItemAbilities.SHEARS_HARVEST))
-                return Result.error("psychic.reply.unsupported");
-            if (!AbilityAccess.bound(context, this.ability)) return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.reply.unsupported");
+            if (!AbilityAccess.bound(context, this.ability)) return SpiritReplies.error("psychic.reply.access");
             ServerPlayer player = context.player();
             Vec3 from = player.getEyePosition();
             Vec3 to = player.pick(player.entityInteractionRange(), 1, false).getLocation();
@@ -80,8 +79,9 @@ public record ShearingAbility(Optional<TagKey<EntityType<?>>> entityTag) impleme
                     || !(target instanceof IShearable shearable)
                     || tag.isPresent() && !target.getType().builtInRegistryHolder().is(tag.get())
                     || !shearable.isShearable(player, carried.stack(), context.level(), target.blockPosition()))
-                return Result.error("psychic.ability.shearing.no_target");
-            if (!AbilityAccess.at(context, SHEAR, target.blockPosition())) return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.ability.shearing.no_target");
+            if (!AbilityAccess.at(context, SHEAR, target.blockPosition()))
+                return SpiritReplies.error("psychic.reply.access");
 
             SpiritEntity spirit = SpiritCompanions.deploy(player, carried);
             if (spirit == null) return SpiritCompanions.deploymentError(player);
@@ -89,24 +89,24 @@ public record ShearingAbility(Optional<TagKey<EntityType<?>>> entityTag) impleme
                     () -> target.isAlive() && target.level() == spirit.level()
                             ? approach(target, spirit.position(), player.getLookAngle()) : null,
                     arrived -> {
-                        Result result = arrived ? this.shear(context, spirit, target)
-                                : Result.error("psychic.reply.failed");
-                        if (result.success()) SpiritProgression.award(context, 1);
+                        Result<Component> result = arrived ? this.shear(context, spirit, target)
+                                : SpiritReplies.error("psychic.reply.failed");
+                        if (result.getFailure().isEmpty()) SpiritProgression.award(context, 1);
                         SpiritService.reply(player, carried, result);
                     }))
-                return Result.error("psychic.reply.busy");
-            return Result.ok("psychic.reply.working");
+                return SpiritReplies.error("psychic.reply.busy");
+            return SpiritReplies.ok("psychic.reply.working");
         }
 
-        private Result shear(SpiritContext context, SpiritEntity spirit, LivingEntity target) {
+        private Result<Component> shear(SpiritContext context, SpiritEntity spirit, LivingEntity target) {
             ServerPlayer player = context.player();
             if (!target.isAlive() || target.level() != context.level() || !player.isWithinEntityInteractionRange(target, 0)
                     || !player.hasLineOfSight(target) || !AbilityAccess.bound(context, this.ability)
                     || !AbilityAccess.at(context, SHEAR, target.blockPosition()))
-                return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.reply.access");
             ItemStack stack = spirit.stack();
             if (!stack.canPerformAction(ItemAbilities.SHEARS_HARVEST) || player.getCooldowns().isOnCooldown(stack))
-                return Result.error("psychic.ability.shearing.no_target");
+                return SpiritReplies.error("psychic.ability.shearing.no_target");
             PlayerInteractEvent.EntityInteract event = NeoForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(
                     player, InteractionHand.MAIN_HAND, target) {
                 @Override
@@ -114,10 +114,10 @@ public record ShearingAbility(Optional<TagKey<EntityType<?>>> entityTag) impleme
                     return stack;
                 }
             });
-            if (event.isCanceled()) return Result.error("psychic.reply.access");
+            if (event.isCanceled()) return SpiritReplies.error("psychic.reply.access");
             return stack.interactLivingEntity(player, target, InteractionHand.MAIN_HAND).consumesAction()
-                    ? Result.ok("psychic.ability.shearing.done", target.getDisplayName())
-                    : Result.error("psychic.ability.shearing.no_target");
+                    ? SpiritReplies.ok("psychic.ability.shearing.done", target.getDisplayName())
+                    : SpiritReplies.error("psychic.ability.shearing.no_target");
         }
 
         private static Vec3 approach(Entity target, Vec3 spirit, Vec3 look) {

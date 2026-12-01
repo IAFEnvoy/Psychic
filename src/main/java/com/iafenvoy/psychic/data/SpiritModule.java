@@ -17,12 +17,12 @@ import java.util.Map;
  */
 public record SpiritModule(List<Identifier> tasks, Map<Identifier, List<String>> triggerWords,
                            Map<Identifier, TaskMana> taskMana, List<Holder<Ability>> abilities) {
-    public static final Codec<SpiritModule> CODEC = RecordCodecBuilder.<SpiritModule>create(instance -> instance.group(
+    public static final Codec<SpiritModule> CODEC = RecordCodecBuilder.<SpiritModule>create(i -> i.group(
                     Identifier.CODEC.listOf(0, 256).optionalFieldOf("tasks", List.of()).forGetter(SpiritModule::tasks),
                     Codec.unboundedMap(Identifier.CODEC, Codec.string(1, 64).listOf(1, 32)).optionalFieldOf("trigger_words", Map.of()).forGetter(SpiritModule::triggerWords),
                     Codec.unboundedMap(Identifier.CODEC, TaskMana.CODEC).optionalFieldOf("task_mana", Map.of()).forGetter(SpiritModule::taskMana),
                     Ability.CODEC.listOf(0, 256).optionalFieldOf("abilities", List.of()).forGetter(SpiritModule::abilities)
-            ).apply(instance, SpiritModule::new)
+            ).apply(i, SpiritModule::new)
     ).validate(module -> {
         if (module.tasks.isEmpty() && module.abilities.isEmpty())
             return DataResult.error(() -> "A spirit module needs at least one task or ability");

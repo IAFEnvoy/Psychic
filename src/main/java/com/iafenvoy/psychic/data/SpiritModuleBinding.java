@@ -21,15 +21,12 @@ public record SpiritModuleBinding(Optional<Either<Holder<EntityType<?>>, TagKey<
                                   Optional<Either<Holder<BlockEntityType<?>>, TagKey<BlockEntityType<?>>>> blockEntityType,
                                   Optional<TagKey<Item>> itemTag,
                                   List<Either<Holder<SpiritModule>, TagKey<SpiritModule>>> modules) {
-    public static final Codec<SpiritModuleBinding> CODEC = MiscCodecs.checked(RecordCodecBuilder.create(instance -> instance.group(
+    public static final Codec<SpiritModuleBinding> CODEC = MiscCodecs.checked(RecordCodecBuilder.create(i -> i.group(
             RegistryCodecs.holderOrTag(Registries.ENTITY_TYPE).optionalFieldOf("entity_type").forGetter(SpiritModuleBinding::entityType),
             RegistryCodecs.holderOrTag(Registries.BLOCK_ENTITY_TYPE).optionalFieldOf("block_entity_type").forGetter(SpiritModuleBinding::blockEntityType),
             TagKey.codec(Registries.ITEM).optionalFieldOf("item_tag").forGetter(SpiritModuleBinding::itemTag),
-            RegistryCodecs.holderOrTag(PsychicResourceKeys.SPIRIT_MODULE).listOf(1, 256)
-                    .fieldOf("modules").forGetter(SpiritModuleBinding::modules)
-    ).apply(instance, SpiritModuleBinding::new)), binding ->
-            binding.entityType().isPresent() != binding.blockEntityType().isPresent()
-                    && (binding.itemTag().isEmpty() || binding.entityType().isPresent()));
+            RegistryCodecs.holderOrTag(PsychicResourceKeys.SPIRIT_MODULE).listOf(1, 256).fieldOf("modules").forGetter(SpiritModuleBinding::modules)
+    ).apply(i, SpiritModuleBinding::new)), binding -> binding.entityType().isPresent() != binding.blockEntityType().isPresent() && (binding.itemTag().isEmpty() || binding.entityType().isPresent()));
 
     public SpiritModuleBinding {
         modules = List.copyOf(modules);

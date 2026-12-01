@@ -2,7 +2,7 @@ package com.iafenvoy.psychic.command;
 
 import com.iafenvoy.assistant.text.TextAnnotations;
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.api.SpiritAction;
+import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.SpiritIdentity;
@@ -11,6 +11,7 @@ import com.iafenvoy.psychic.spirit.MaterialWords;
 import com.iafenvoy.psychic.spirit.SpiritCompanions;
 import com.iafenvoy.psychic.spirit.SpiritService;
 import com.iafenvoy.psychic.spirit.SpiritTaskRouter;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -31,7 +32,7 @@ public final class PsychicCommands {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("psychic")
+        dispatcher.register(Commands.literal(Psychic.MOD_ID)
                 .executes(context -> list(context.getSource().getPlayerOrException()))
                 .then(Commands.literal("list").executes(context -> list(context.getSource().getPlayerOrException())))
                 .then(Commands.literal("awaken").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -54,13 +55,12 @@ public final class PsychicCommands {
         List<SpiritTarget> carried = new ArrayList<>(SpiritService.carried(player));
         SpiritTarget target = selected(player, carried).orElse(null);
         if (!(target instanceof SpiritTarget.Carried item)) {
-            player.sendSystemMessage(Component.translatable(carried.isEmpty()
-                    ? "psychic.reply.no_target" : "psychic.reply.ambiguous"));
+            player.sendSystemMessage(Component.translatable(carried.isEmpty() ? "psychic.reply.no_target" : "psychic.reply.ambiguous"));
             return 0;
         }
-        SpiritAction.Result result = SpiritCompanions.equip(player, item);
+        Result<Component> result = SpiritCompanions.equip(player, item);
         SpiritService.reply(player, item, result);
-        return result.success() ? 1 : 0;
+        return result.getFailure().isEmpty() ? 1 : 0;
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> aliasCommands(boolean block) {
@@ -204,9 +204,9 @@ public final class PsychicCommands {
     private static int awaken(ServerPlayer player, boolean block) {
         SpiritTarget target = block ? SpiritService.lookedAt(player).orElse(null) : new SpiritTarget.Carried(player.getMainHandItem());
         if (target == null) return tell(player, "psychic.reply.no_target");
-        SpiritAction.Result result = SpiritService.forceAwaken(player, target);
-        player.sendSystemMessage(result.message());
-        return result.success() ? 1 : 0;
+        Result<Component> result = SpiritService.forceAwaken(player, target);
+        player.sendSystemMessage(SpiritReplies.message(result));
+        return result.getFailure().isEmpty() ? 1 : 0;
     }
 
     private static int editName(ServerPlayer player, String input, boolean block, NameEdit edit) {

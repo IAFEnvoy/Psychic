@@ -13,9 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class LivingSpiritData {
-    public static final MapCodec<LivingSpiritData> CODEC = SpiritFlight.FLIGHTS_CODEC
-            .xmap(LivingSpiritData::new, LivingSpiritData::flights);
-
+    public static final MapCodec<LivingSpiritData> CODEC = SpiritFlight.FLIGHTS_CODEC.xmap(LivingSpiritData::new, LivingSpiritData::flights);
     private final List<SpiritFlight> flights;
     private @Nullable UUID selection;
     private final List<TaskCooldown> cooldowns = new ArrayList<>();

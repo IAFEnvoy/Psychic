@@ -16,7 +16,7 @@ import java.util.Optional;
 public record SpiritBehavior(List<String> commands, Map<String, List<String>> examples,
                              Optional<Identifier> trigger, boolean arguments, SpiritAction action, TaskPolicy policy,
                              Optional<String> toolDescription, Optional<DirectiveContract> routing) {
-    public static final Codec<SpiritBehavior> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final Codec<SpiritBehavior> CODEC = RecordCodecBuilder.create(i -> i.group(
             MiscCodecs.NOT_BLANK_STRING.listOf().optionalFieldOf("commands", List.of()).forGetter(SpiritBehavior::commands),
             Codec.unboundedMap(Codec.STRING, MiscCodecs.NOT_BLANK_STRING.listOf()).optionalFieldOf("examples", Map.of()).forGetter(SpiritBehavior::examples),
             Identifier.CODEC.optionalFieldOf("trigger").forGetter(SpiritBehavior::trigger),
@@ -25,7 +25,7 @@ public record SpiritBehavior(List<String> commands, Map<String, List<String>> ex
             TaskPolicy.CODEC.forGetter(SpiritBehavior::policy),
             MiscCodecs.NOT_BLANK_STRING.optionalFieldOf("tool_description").forGetter(SpiritBehavior::toolDescription),
             DirectiveContract.CODEC.optionalFieldOf("routing").forGetter(SpiritBehavior::routing)
-    ).apply(instance, SpiritBehavior::new));
+    ).apply(i, SpiritBehavior::new));
 
     public boolean callable() {
         return this.kind() == TaskPolicy.Kind.ACTIVE || this.kind() == TaskPolicy.Kind.INSTANT;

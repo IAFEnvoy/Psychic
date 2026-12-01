@@ -9,7 +9,7 @@ public record SpiritGrowthProfile(int maxLevel, int baseMana, int manaPerLevel, 
     public static final int XP_SCALE = 1_000;
     static final int MAX_MANA = 100_000;
     public static final SpiritGrowthProfile DEFAULT = new SpiritGrowthProfile(10, 100, 10, 0.5, 0.05, 20, 80, 40);
-    public static final Codec<SpiritGrowthProfile> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final Codec<SpiritGrowthProfile> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.intRange(1, 100).optionalFieldOf("max_level", DEFAULT.maxLevel).forGetter(SpiritGrowthProfile::maxLevel),
             Codec.intRange(1, 1000).optionalFieldOf("base_mana", DEFAULT.baseMana).forGetter(SpiritGrowthProfile::baseMana),
             Codec.intRange(0, 1000).optionalFieldOf("mana_per_level", DEFAULT.manaPerLevel).forGetter(SpiritGrowthProfile::manaPerLevel),
@@ -18,7 +18,7 @@ public record SpiritGrowthProfile(int maxLevel, int baseMana, int manaPerLevel, 
             Codec.intRange(0, MAX_MANA).optionalFieldOf("chat_cost", DEFAULT.chatCost).forGetter(SpiritGrowthProfile::chatCost),
             Codec.intRange(1, 1_000_000).optionalFieldOf("base_experience", DEFAULT.baseExperience).forGetter(SpiritGrowthProfile::baseExperience),
             Codec.intRange(0, 1_000_000).optionalFieldOf("experience_step", DEFAULT.experienceStep).forGetter(SpiritGrowthProfile::experienceStep)
-    ).apply(instance, SpiritGrowthProfile::new));
+    ).apply(i, SpiritGrowthProfile::new));
 
     public int level(long experience) {
         int level = 1;

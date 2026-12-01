@@ -5,7 +5,9 @@ import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.TaskPolicy;
 import com.iafenvoy.psychic.spirit.MaterialWords;
 import com.iafenvoy.psychic.spirit.SpiritBlockInteraction;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.serialization.MapCodec;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringRepresentable;
 import org.jspecify.annotations.NonNull;
 
@@ -53,7 +55,7 @@ public record BlockInteractionAction(Mode mode) implements SpiritAction {
     }
 
     @Override
-    public Result execute(SpiritContext context) {
+    public Result<Component> execute(SpiritContext context) {
         return switch (this.mode) {
             case PRESS -> SpiritBlockInteraction.press(context);
             case HOLD -> SpiritBlockInteraction.hold(context, ticks(context.arguments()));

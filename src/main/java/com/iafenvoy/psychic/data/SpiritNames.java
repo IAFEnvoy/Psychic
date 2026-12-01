@@ -1,5 +1,6 @@
 package com.iafenvoy.psychic.data;
 
+import com.iafenvoy.saturn.util.codec.CollectionCodecs;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 
@@ -11,9 +12,8 @@ import java.util.Optional;
  * The first name is displayed in replies. All names can be used to address the spirit.
  */
 public record SpiritNames(List<String> names) {
-    private static final Codec<String> NAME_CODEC = Codec.string(1, 32)
-            .validate(name -> isValid(name) ? DataResult.success(name) : DataResult.error(() -> "Invalid spirit name"));
-    public static final Codec<SpiritNames> LIST_CODEC = NAME_CODEC.listOf().xmap(SpiritNames::new, SpiritNames::names);
+    private static final Codec<String> NAME_CODEC = Codec.string(1, 32).validate(name -> isValid(name) ? DataResult.success(name) : DataResult.error(() -> "Invalid spirit name"));
+    public static final Codec<SpiritNames> LIST_CODEC = CollectionCodecs.list(NAME_CODEC).xmap(SpiritNames::new, SpiritNames::names);
     public static final SpiritNames EMPTY = new SpiritNames(List.of());
 
     public SpiritNames {

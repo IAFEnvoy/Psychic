@@ -2,21 +2,20 @@ package com.iafenvoy.psychic.module.builtin;
 
 import com.google.common.math.LongMath;
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.api.SpiritAction;
-import com.iafenvoy.psychic.api.SpiritContext;
-import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.api.TaskPolicy;
+import com.iafenvoy.psychic.api.*;
 import com.iafenvoy.psychic.entity.MaterialTransferEntity;
 import com.iafenvoy.psychic.spirit.MaterialSources;
 import com.iafenvoy.psychic.spirit.MaterialWords;
 import com.iafenvoy.psychic.spirit.SpiritProgression;
 import com.iafenvoy.saturn.data.ability.Ability;
 import com.iafenvoy.saturn.data.ability.AbilityType;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,10 +45,10 @@ public record ContainerAbility(Optional<Direction> side) implements AbilityType 
     }
 
     public record Action(Holder<Ability> ability, Mode mode) implements SpiritAction {
-        public static final MapCodec<Action> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+        public static final MapCodec<Action> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Ability.CODEC.fieldOf("ability").forGetter(Action::ability),
                 StringRepresentable.fromEnum(Mode::values).fieldOf("mode").forGetter(Action::mode)
-        ).apply(instance, Action::new));
+        ).apply(i, Action::new));
 
         @Override
         public MapCodec<Action> codec() {
@@ -83,55 +82,55 @@ public record ContainerAbility(Optional<Direction> side) implements AbilityType 
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             if (!(context.target() instanceof SpiritTarget.Fixed(BlockEntity block))
                     || !(this.ability.value().type() instanceof ContainerAbility(Optional<Direction> side1)))
-                return Result.error("psychic.reply.unsupported");
+                return SpiritReplies.error("psychic.reply.unsupported");
             ServerPlayer player = context.player();
             BlockPos pos = block.getBlockPos();
             if (!AbilityAccess.bound(context, this.ability) || !AbilityAccess.at(context, this.mode.operation, pos)
                     || context.level().getBlockEntity(pos) != block || !MaterialSources.canReadInventory(block, player))
-                return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.reply.access");
             BlockState state = block.getBlockState();
             if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
                 BlockPos other = pos.relative(ChestBlock.getConnectedDirection(state));
                 if (!AbilityAccess.at(context, this.mode.operation, other))
-                    return Result.error("psychic.reply.access");
+                    return SpiritReplies.error("psychic.reply.access");
                 BlockEntity partner = context.level().getBlockEntity(other);
                 if (partner == null || !MaterialSources.canReadInventory(partner, player)
                         || new SpiritTarget.Fixed(partner).identity()
                         .filter(spirit -> !spirit.ownedBy(player)).isPresent())
-                    return Result.error("psychic.reply.access");
+                    return SpiritReplies.error("psychic.reply.access");
             }
             ResourceHandler<ItemResource> container = context.level().getCapability(Capabilities.Item.BLOCK,
                     pos, side1.orElse(null));
-            if (container == null) return Result.error("psychic.reply.unsupported");
+            if (container == null) return SpiritReplies.error("psychic.reply.unsupported");
 
             MaterialSources.FetchRequest request = MaterialWords.forPlayer(player).fetchRequest(context.arguments());
             if (request == null && (this.mode != Mode.COUNT || !context.arguments().isBlank()))
-                return Result.error("psychic.reply.unknown");
+                return SpiritReplies.error("psychic.reply.unknown");
             if (this.mode == Mode.COUNT) return count(container, request);
 
-            if (!SpiritProgression.transfer(context, false)) return Result.error("psychic.growth.no_mana");
+            if (!SpiritProgression.transfer(context, false)) return SpiritReplies.error("psychic.growth.no_mana");
             ResourceHandler<ItemResource> backpack = PlayerInventoryWrapper.of(player).getMainSlots();
             boolean giving = this.mode == Mode.GIVE;
             Map<ItemResource, Integer> moved = move(context, giving ? container : backpack,
                     giving ? backpack : container, request);
             if (moved.isEmpty())
-                return Result.error("psychic.ability.container.cannot_move", request.amount(), request.name());
+                return SpiritReplies.error("psychic.ability.container.cannot_move", request.amount(), request.name());
             Vec3 playerPosition = player.getEyePosition();
             Vec3 boxPosition = pos.getCenter();
             ServerLevel level = context.level();
             moved.forEach((item, amount) -> MaterialTransferEntity.spawn(level, item.toStack(amount),
                     giving ? boxPosition : playerPosition, giving ? playerPosition : boxPosition));
             SpiritProgression.award(context, 1);
-            return Result.ok(giving ? "psychic.ability.container.given" : "psychic.ability.container.received",
+            return SpiritReplies.ok(giving ? "psychic.ability.container.given" : "psychic.ability.container.received",
                     request.amount(), request.name());
         }
     }
 
-    private static SpiritAction.Result count(ResourceHandler<ItemResource> container,
-                                             MaterialSources.@Nullable FetchRequest request) {
+    private static Result<Component> count(ResourceHandler<ItemResource> container,
+                                           MaterialSources.@Nullable FetchRequest request) {
         int occupied = 0;
         long count = 0;
         for (int slot = 0; slot < container.size(); slot++) {
@@ -140,8 +139,8 @@ public record ContainerAbility(Optional<Direction> side) implements AbilityType 
             occupied++;
             count = LongMath.saturatedAdd(count, container.getAmountAsLong(slot));
         }
-        return request == null ? SpiritAction.Result.ok("psychic.ability.container.summary", occupied, container.size())
-                : SpiritAction.Result.ok("psychic.ability.container.count", request.name(), count);
+        return request == null ? SpiritReplies.ok("psychic.ability.container.summary", occupied, container.size())
+                : SpiritReplies.ok("psychic.ability.container.count", request.name(), count);
     }
 
     private static Map<ItemResource, Integer> move(SpiritContext context, ResourceHandler<ItemResource> source,

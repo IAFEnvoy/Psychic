@@ -12,12 +12,12 @@ import java.util.UUID;
 
 public record SpiritIdentity(UUID id, Optional<EntityReference<LivingEntity>> owner, Identifier definition,
                              SpiritNames names) {
-    public static final MapCodec<SpiritIdentity> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+    public static final MapCodec<SpiritIdentity> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             UUIDUtil.CODEC.fieldOf("id").forGetter(SpiritIdentity::id),
             EntityReference.<LivingEntity>codec().optionalFieldOf("owner").forGetter(SpiritIdentity::owner),
             Identifier.CODEC.fieldOf("definition").forGetter(SpiritIdentity::definition),
             SpiritNames.LIST_CODEC.optionalFieldOf("names", SpiritNames.EMPTY).forGetter(SpiritIdentity::names)
-    ).apply(instance, SpiritIdentity::new));
+    ).apply(i, SpiritIdentity::new));
 
     public boolean ownedBy(LivingEntity entity) {
         return this.ownedBy(entity.getUUID());

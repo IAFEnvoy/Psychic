@@ -1,16 +1,15 @@
 package com.iafenvoy.psychic.module.builtin;
 
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.api.SpiritAction;
-import com.iafenvoy.psychic.api.SpiritContext;
-import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.api.TaskPolicy;
+import com.iafenvoy.psychic.api.*;
 import com.iafenvoy.saturn.data.ability.Ability;
 import com.iafenvoy.saturn.data.ability.AbilityType;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -47,28 +46,28 @@ public record RedstoneSensorAbility(Optional<Direction> side) implements Ability
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             if (!(context.target() instanceof SpiritTarget.Fixed(BlockEntity block))
                     || !(this.ability.value().type() instanceof RedstoneSensorAbility(Optional<Direction> side1)))
-                return Result.error("psychic.reply.unsupported");
+                return SpiritReplies.error("psychic.reply.unsupported");
             ServerLevel level = context.level();
             BlockPos pos = block.getBlockPos();
             if (!AbilityAccess.bound(context, this.ability) || !AbilityAccess.at(context, SENSE, pos)
-                    || level.getBlockEntity(pos) != block) return Result.error("psychic.reply.access");
+                    || level.getBlockEntity(pos) != block) return SpiritReplies.error("psychic.reply.access");
             int signal = 0;
             for (Direction side : Direction.values()) {
                 if (side1.isPresent() && side1.get() != side) continue;
                 BlockPos neighbor = pos.relative(side);
-                if (!level.hasChunkAt(neighbor)) return Result.error("psychic.ability.redstone.unloaded");
+                if (!level.hasChunkAt(neighbor)) return SpiritReplies.error("psychic.ability.redstone.unloaded");
                 // A solid adjacent block can relay direct power from one more block away.
                 if (level.getBlockState(neighbor).shouldCheckWeakPower(level, neighbor, side)) {
                     for (Direction source : Direction.values())
                         if (!level.hasChunkAt(neighbor.relative(source)))
-                            return Result.error("psychic.ability.redstone.unloaded");
+                            return SpiritReplies.error("psychic.ability.redstone.unloaded");
                 }
                 signal = Math.max(signal, level.getSignal(neighbor, side));
             }
-            return Result.ok("psychic.ability.redstone.signal", signal);
+            return SpiritReplies.ok("psychic.ability.redstone.signal", signal);
         }
     }
 }

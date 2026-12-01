@@ -1,15 +1,13 @@
 package com.iafenvoy.psychic.module.builtin;
 
-import com.iafenvoy.psychic.api.SpiritAction;
-import com.iafenvoy.psychic.api.SpiritContext;
-import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.api.TaskPolicy;
+import com.iafenvoy.psychic.api.*;
 import com.iafenvoy.psychic.data.SpiritState;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.spirit.*;
 import com.iafenvoy.psychic.task.SpiritTasks;
 import com.iafenvoy.psychic.task.TaskScheduler;
 import com.iafenvoy.saturn.data.ability.Ability;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.iafenvoy.saturn.util.codec.MiscCodecs;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Holder;
@@ -52,9 +50,9 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             if (!(context.target() instanceof SpiritTarget.Carried carried))
-                return Result.error("psychic.reply.unsupported");
+                return SpiritReplies.error("psychic.reply.unsupported");
             return SpiritCompanions.setPose(context.player(), carried, this.pose);
         }
     }
@@ -68,32 +66,32 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
-            Result status = this.describe(context);
+        public Result<Component> execute(SpiritContext context) {
+            Result<Component> status = this.describe(context);
             SpiritProgression.View growth = SpiritProgression.view(context.level(), context.target());
-            return growth == null ? status : new Result(status.success(), status.message().copy().append(" · ").append(growth.status()));
+            return growth == null ? status : status.mapData(message -> message.copy().append(" · ").append(growth.status()));
         }
 
-        private Result describe(SpiritContext context) {
+        private Result<Component> describe(SpiritContext context) {
             SpiritState state = context.target().state();
             Optional<TaskScheduler.Snapshot> work = SpiritTasks.foreground(context);
             if (work.isPresent()) {
                 TaskScheduler.Snapshot snapshot = work.get();
                 Component stateText = Component.translatable("psychic.task.state." + snapshot.state().name().toLowerCase(Locale.ROOT));
-                return snapshot.progress().map(progress -> Result.ok("psychic.reply.task_progress", snapshot.id().toString(), stateText, progress))
-                        .orElseGet(() -> Result.ok("psychic.reply.task_status", snapshot.id().toString(), stateText));
+                return snapshot.progress().map(progress -> SpiritReplies.ok("psychic.reply.task_progress", snapshot.id().toString(), stateText, progress))
+                        .orElseGet(() -> SpiritReplies.ok("psychic.reply.task_status", snapshot.id().toString(), stateText));
             }
             if (context.target() instanceof SpiritTarget.Fixed(
                     BlockEntity blockEntity
             ) && blockEntity instanceof FurnaceBlockEntity furnace) {
-                return Result.ok("psychic.furnace.status", furnace.getItem(0).getCount(), furnace.getItem(1).getCount(),
+                return SpiritReplies.ok("psychic.furnace.status", furnace.getItem(0).getCount(), furnace.getItem(1).getCount(),
                         furnace.getItem(2).getCount(), Component.translatable(furnace.getBlockState().getValue(AbstractFurnaceBlock.LIT)
                                 ? "psychic.furnace.lit" : "psychic.furnace.unlit"));
             }
-            if (context.target() instanceof SpiritTarget.Fixed) return Result.ok("psychic.reply.awake");
+            if (context.target() instanceof SpiritTarget.Fixed) return SpiritReplies.ok("psychic.reply.awake");
             if (context.entity().filter(SpiritEntity::isRestingFlight).isPresent())
-                return Result.ok("psychic.growth.waiting_for_mana");
-            return Result.ok("psychic.reply.pose." + state.pose().getSerializedName());
+                return SpiritReplies.ok("psychic.growth.waiting_for_mana");
+            return SpiritReplies.ok("psychic.reply.pose." + state.pose().getSerializedName());
         }
     }
 
@@ -106,8 +104,8 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
-            return new Result(true, this.text);
+        public Result<Component> execute(SpiritContext context) {
+            return Result.success(this.text);
         }
     }
 
@@ -125,7 +123,7 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             return SpiritService.assist(context, this.ability);
         }
     }
@@ -139,7 +137,7 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             return SpiritService.collect(context);
         }
     }
@@ -153,7 +151,7 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             return SpiritService.mine(context);
         }
     }
@@ -201,11 +199,11 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             if (!(context.target() instanceof SpiritTarget.Fixed(
                     BlockEntity blockEntity
             )) || !(blockEntity instanceof FurnaceBlockEntity furnace))
-                return Result.error("psychic.reply.unsupported");
+                return SpiritReplies.error("psychic.reply.unsupported");
             return FurnaceWork.start(context, furnace);
         }
     }
@@ -229,11 +227,11 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             if (!(context.target() instanceof SpiritTarget.Fixed(
                     BlockEntity blockEntity
             )) || !(blockEntity instanceof FurnaceBlockEntity furnace))
-                return Result.error("psychic.reply.unsupported");
+                return SpiritReplies.error("psychic.reply.unsupported");
             return BulkSmelting.start(context, furnace);
         }
     }
@@ -275,11 +273,11 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             if (!(context.target() instanceof SpiritTarget.Fixed(
                     BlockEntity blockEntity
             )) || !(blockEntity instanceof FurnaceBlockEntity furnace))
-                return Result.error("psychic.reply.unsupported");
+                return SpiritReplies.error("psychic.reply.unsupported");
             return switch (this) {
                 case INSTALL -> FurnaceAutomation.install(context, furnace);
                 case REMOVE -> FurnaceAutomation.remove(furnace);
@@ -297,17 +295,17 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             if (context.target() instanceof SpiritTarget.Fixed(BlockEntity entity) && BulkSmelting.cancel(entity))
-                return Result.ok("psychic.furnace.bulk_cancelled");
+                return SpiritReplies.ok("psychic.furnace.bulk_cancelled");
             if (context.target() instanceof SpiritTarget.Fixed(
                     BlockEntity blockEntity
             )
                     && blockEntity instanceof FurnaceBlockEntity furnace && FurnaceWork.cancelLoad(furnace))
-                return Result.ok("psychic.furnace.load_cancelled");
-            if (FurnaceWork.order(context.target()).isEmpty()) return Result.error("psychic.reply.no_order");
+                return SpiritReplies.ok("psychic.furnace.load_cancelled");
+            if (FurnaceWork.order(context.target()).isEmpty()) return SpiritReplies.error("psychic.reply.no_order");
             FurnaceWork.clearOrder(context.target());
-            return Result.ok("psychic.furnace.cancelled");
+            return SpiritReplies.ok("psychic.furnace.cancelled");
         }
     }
 
@@ -335,7 +333,7 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
+        public Result<Component> execute(SpiritContext context) {
             return MaterialFetch.start(context);
         }
     }
@@ -359,8 +357,8 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
-            return Result.error("psychic.reply.unsupported");
+        public Result<Component> execute(SpiritContext context) {
+            return SpiritReplies.error("psychic.reply.unsupported");
         }
     }
 
@@ -383,8 +381,8 @@ public final class BasicActions {
         }
 
         @Override
-        public Result execute(SpiritContext context) {
-            return Result.error("psychic.reply.unsupported");
+        public Result<Component> execute(SpiritContext context) {
+            return SpiritReplies.error("psychic.reply.unsupported");
         }
     }
 }

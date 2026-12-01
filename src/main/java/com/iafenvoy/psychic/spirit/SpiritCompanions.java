@@ -1,6 +1,6 @@
 package com.iafenvoy.psychic.spirit;
 
-import com.iafenvoy.psychic.api.SpiritAction.Result;
+import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget.Carried;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.SpiritDefinition;
@@ -9,7 +9,9 @@ import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.SpiritState.Pose;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.registry.PsychicEntityTypes;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -32,34 +34,34 @@ public final class SpiritCompanions {
     private SpiritCompanions() {
     }
 
-    public static Result setPose(ServerPlayer player, Carried target, Pose pose) {
+    public static Result<Component> setPose(ServerPlayer player, Carried target, Pose pose) {
         if (target.identity().filter(value -> SpiritService.available(player, target, value)).isEmpty())
-            return Result.error("psychic.reply.access");
+            return SpiritReplies.error("psychic.reply.access");
         SpiritEntity entity = deploy(player, target);
         if (entity == null) return deploymentError(player);
         if (pose == Pose.BACK) entity.cancelTasks();
         target.state(target.state().posed(pose));
         entity.setIdlePose(pose);
-        return Result.ok("psychic.reply.pose." + pose.getSerializedName());
+        return SpiritReplies.ok("psychic.reply.pose." + pose.getSerializedName());
     }
 
-    public static Result equip(ServerPlayer player, Carried target) {
+    public static Result<Component> equip(ServerPlayer player, Carried target) {
         if (target.identity().filter(value -> SpiritService.available(player, target, value)).isEmpty())
-            return Result.error("psychic.reply.access");
+            return SpiritReplies.error("psychic.reply.access");
         SpiritFlight flight = flight(player, target.stack()).orElse(null);
         if (flight == null || flight.entity() == null || !flight.entity().isMounted())
-            return Result.error("psychic.reply.equip_back");
-        if (!player.getMainHandItem().isEmpty()) return Result.error("psychic.reply.equip_hand");
+            return SpiritReplies.error("psychic.reply.equip_back");
+        if (!player.getMainHandItem().isEmpty()) return SpiritReplies.error("psychic.reply.equip_hand");
         target.state(target.state().posed(Pose.BACK));
         player.getInventory().setItem(player.getInventory().getSelectedSlot(), flight.take());
         player.getInventory().setChanged();
         flights(player).remove(flight);
         updateBackSlots(player);
-        return Result.ok("psychic.reply.equipped");
+        return SpiritReplies.ok("psychic.reply.equipped");
     }
 
-    public static Result deploymentError(LivingEntity player) {
-        return Result.error(flights(player).size() >= LIMIT ? "psychic.reply.flight_limit" : "psychic.reply.failed");
+    public static Result<Component> deploymentError(LivingEntity player) {
+        return SpiritReplies.error(flights(player).size() >= LIMIT ? "psychic.reply.flight_limit" : "psychic.reply.failed");
     }
 
     public static Optional<SpiritEntity> entity(LivingEntity player, Carried target) {

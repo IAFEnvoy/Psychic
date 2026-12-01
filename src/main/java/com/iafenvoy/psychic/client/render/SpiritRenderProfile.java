@@ -22,7 +22,7 @@ public record SpiritRenderProfile(Optional<Identifier> model, Transform back, Op
             new Transform(Vec3.ZERO, new Vec3(0, 180, 40), Vec3.ZERO, 0.75),
             new Transform(Vec3.ZERO, new Vec3(0, 180, 40), Vec3.ZERO, 0.75), Optional.empty(), false);
 
-    public static final Codec<SpiritRenderProfile> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final Codec<SpiritRenderProfile> CODEC = RecordCodecBuilder.create(i -> i.group(
             Identifier.CODEC.optionalFieldOf("item_model").forGetter(SpiritRenderProfile::model),
             Transform.CODEC.optionalFieldOf("back", DEFAULT.back()).forGetter(SpiritRenderProfile::back),
             Transform.CODEC.optionalFieldOf("back_opposite").forGetter(SpiritRenderProfile::backOpposite),
@@ -30,7 +30,7 @@ public record SpiritRenderProfile(Optional<Identifier> model, Transform back, Op
             Transform.CODEC.optionalFieldOf("free", DEFAULT.free()).forGetter(SpiritRenderProfile::free),
             Transform.CODEC.optionalFieldOf("work").forGetter(SpiritRenderProfile::work),
             Codec.BOOL.optionalFieldOf("align_attack", false).forGetter(SpiritRenderProfile::alignAttack)
-    ).apply(instance, SpiritRenderProfile::new));
+    ).apply(i, SpiritRenderProfile::new));
 
     Transform backForSlot(int slot) {
         return slot % 2 == 0 ? this.back : this.backOpposite.orElse(this.back);
@@ -47,14 +47,12 @@ public record SpiritRenderProfile(Optional<Identifier> model, Transform back, Op
     }
 
     public record Transform(Vec3 offset, Vec3 rotation, Vec3 pivot, double scale) {
-        private static final Codec<Vec3> VECTOR = MiscCodecs.checked(Vec3.CODEC,
-                vector -> Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z));
-        public static final Codec<Transform> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                VECTOR.optionalFieldOf("offset", Vec3.ZERO).forGetter(Transform::offset),
-                VECTOR.optionalFieldOf("rotation", Vec3.ZERO).forGetter(Transform::rotation),
-                VECTOR.optionalFieldOf("pivot", Vec3.ZERO).forGetter(Transform::pivot),
+        public static final Codec<Transform> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Vec3.CODEC.optionalFieldOf("offset", Vec3.ZERO).forGetter(Transform::offset),
+                Vec3.CODEC.optionalFieldOf("rotation", Vec3.ZERO).forGetter(Transform::rotation),
+                Vec3.CODEC.optionalFieldOf("pivot", Vec3.ZERO).forGetter(Transform::pivot),
                 MiscCodecs.checked(Codec.doubleRange(0.05, 4), Double::isFinite).optionalFieldOf("scale", 0.75).forGetter(Transform::scale)
-        ).apply(instance, Transform::new));
+        ).apply(i, Transform::new));
 
         void apply(PoseStack poses) {
             poses.translate(this.offset.x, this.offset.y, this.offset.z);

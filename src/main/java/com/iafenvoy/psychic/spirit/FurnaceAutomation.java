@@ -1,13 +1,14 @@
 package com.iafenvoy.psychic.spirit;
 
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritContext;
+import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.attachment.BlockSpiritData;
 import com.iafenvoy.psychic.data.FurnaceTrigger;
 import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.storage.SpiritStorages;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -59,36 +60,36 @@ public final class FurnaceAutomation {
         return found;
     }
 
-    public static Result install(SpiritContext context, FurnaceBlockEntity furnace) {
+    public static Result<Component> install(SpiritContext context, FurnaceBlockEntity furnace) {
         Inputs input = inputs(MaterialWords.forPlayer(context.player()), context.arguments());
-        if (input == null) return Result.error("psychic.furnace.rule_usage");
+        if (input == null) return SpiritReplies.error("psychic.furnace.rule_usage");
         ServerLevel level = context.player().level();
         SingleRecipeInput recipeInput = new SingleRecipeInput(new ItemStack(input.item()));
         Optional<RecipeHolder<SmeltingRecipe>> recipe = level.recipeAccess().getRecipeFor(RecipeType.SMELTING, recipeInput, level);
-        if (recipe.isEmpty()) return Result.error("psychic.furnace.recipe");
+        if (recipe.isEmpty()) return SpiritReplies.error("psychic.furnace.recipe");
         ItemStack product = recipe.get().value().assemble(recipeInput);
-        if (product.isEmpty() || product.is(input.item())) return Result.error("psychic.furnace.recipe");
+        if (product.isEmpty() || product.is(input.item())) return SpiritReplies.error("psychic.furnace.recipe");
         if (SpiritService.behaviors(context.player(), context.target()).stream().noneMatch(entry ->
                 entry.key().identifier().equals(TASK) && entry.value().trigger().filter(MATERIAL_AVAILABLE::equals).isPresent()))
-            return Result.error("psychic.reply.unsupported");
+            return SpiritReplies.error("psychic.reply.unsupported");
         new SpiritTarget.Fixed(furnace).storage(SpiritStorages.FURNACE_TRIGGER, new SpiritStorages.Trigger(new FurnaceTrigger(context.player().getUUID(),
                 BuiltInRegistries.BLOCK.getKey(input.container()), BuiltInRegistries.ITEM.getKey(input.item()))));
         LAST_FAILURE.remove(furnace);
-        return Result.ok("psychic.furnace.rule_set", input.container().getName(), new ItemStack(input.item()).getHoverName());
+        return SpiritReplies.ok("psychic.furnace.rule_set", input.container().getName(), new ItemStack(input.item()).getHoverName());
     }
 
-    public static Result remove(FurnaceBlockEntity furnace) {
-        if (trigger(furnace).isEmpty()) return Result.error("psychic.furnace.rule_missing");
+    public static Result<Component> remove(FurnaceBlockEntity furnace) {
+        if (trigger(furnace).isEmpty()) return SpiritReplies.error("psychic.furnace.rule_missing");
         new SpiritTarget.Fixed(furnace).clearStorage(SpiritStorages.FURNACE_TRIGGER);
         LAST_FAILURE.remove(furnace);
-        return Result.ok("psychic.furnace.rule_removed");
+        return SpiritReplies.ok("psychic.furnace.rule_removed");
     }
 
-    public static Result run(SpiritContext context, FurnaceBlockEntity furnace) {
+    public static Result<Component> run(SpiritContext context, FurnaceBlockEntity furnace) {
         if (context.task().filter(SpiritContext.Task::automatic).isEmpty())
-            return Result.error("psychic.reply.unsupported");
+            return SpiritReplies.error("psychic.reply.unsupported");
         Inputs input = inputs(MaterialWords.defaults(), context.arguments());
-        return input == null ? Result.error("psychic.furnace.rule_usage")
+        return input == null ? SpiritReplies.error("psychic.furnace.rule_usage")
                 : BulkSmelting.start(context, furnace, input.item(), input.container());
     }
 
@@ -112,15 +113,16 @@ public final class FurnaceAutomation {
         if (state == null || FurnaceWork.busy(furnace)) return;
         if (!state.ownedBy(rule.requester()) || !(level.getPlayerByUUID(rule.requester()) instanceof ServerPlayer player))
             return;
-        Result result = SpiritService.executeFixedTrigger(player, target, TASK, MATERIAL_AVAILABLE, rule.arguments());
-        if (!result.success())
+        Result<Component> result = SpiritService.executeFixedTrigger(player, target, TASK, MATERIAL_AVAILABLE, rule.arguments());
+        if (result.getFailure().isPresent())
             report(new SpiritContext(player, target, rule.arguments(), Optional.empty()), furnace, result);
     }
 
-    static void report(SpiritContext context, FurnaceBlockEntity furnace, Result result) {
-        if (result.success()) LAST_FAILURE.remove(furnace);
-        else if (result.message().equals(LAST_FAILURE.put(furnace, result.message()))) return;
-        SpiritService.reply(context.player(), context.target(), result);
+    static void report(SpiritContext context, FurnaceBlockEntity furnace, Result<Component> result) {
+        Component message = SpiritReplies.message(result);
+        if (result.getFailure().isEmpty()) LAST_FAILURE.remove(furnace);
+        else if (message.equals(LAST_FAILURE.put(furnace, message))) return;
+        SpiritService.reply(context.player(), context.target(), message);
     }
 
     private record Inputs(Block container, Item item) {

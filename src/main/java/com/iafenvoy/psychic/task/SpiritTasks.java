@@ -1,11 +1,7 @@
 package com.iafenvoy.psychic.task;
 
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.api.SpiritAction.Result;
-import com.iafenvoy.psychic.api.SpiritContext;
-import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.api.TaskExecution;
-import com.iafenvoy.psychic.api.TaskPolicy;
+import com.iafenvoy.psychic.api.*;
 import com.iafenvoy.psychic.attachment.BlockSpiritData;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.SpiritBehavior;
@@ -14,6 +10,7 @@ import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.module.SpiritModules;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import com.iafenvoy.psychic.spirit.SpiritService;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -69,7 +66,7 @@ public final class SpiritTasks {
             throw new IllegalArgumentException("Duplicate task requirement " + id);
     }
 
-    public static Result trigger(SpiritContext event, Identifier trigger) {
+    public static Result<Component> trigger(SpiritContext event, Identifier trigger) {
         LivingEntity actor = event.actor();
         ServerLevel level = event.level();
         LivingSpiritData runtime = LivingSpiritData.of(actor);
@@ -81,13 +78,13 @@ public final class SpiritTasks {
                 .sorted(Comparator.comparingInt(candidate -> candidate.value().policy().priority())).toList()) {
             Identifier id = entry.key().identifier();
             if (runtime.isCoolingDown(id)) continue;
-            Result result = SpiritService.execute(actor, event.target(), id, event.arguments(), event.eventTarget());
-            if (!result.success()) continue;
+            Result<Component> result = SpiritService.execute(actor, event.target(), id, event.arguments(), event.eventTarget());
+            if (result.getFailure().isPresent()) continue;
             if (entry.value().policy().cooldownTicks() > 0)
                 runtime.startCooldown(id, now + entry.value().policy().cooldownTicks());
             return result;
         }
-        return Result.error("psychic.reply.unsupported");
+        return SpiritReplies.error("psychic.reply.unsupported");
     }
 
     public static void validate(ServerLevel level) {
@@ -149,7 +146,7 @@ public final class SpiritTasks {
             public void waitingForMana() {
                 execution.waitingForMana();
                 if (actor instanceof ServerPlayer player && !player.isRemoved())
-                    SpiritService.reply(player, context.target(), Result.ok("psychic.growth.waiting_for_mana"));
+                    SpiritService.reply(player, context.target(), SpiritReplies.ok("psychic.growth.waiting_for_mana"));
             }
 
             @Override

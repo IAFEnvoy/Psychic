@@ -11,13 +11,14 @@ import com.iafenvoy.assistant.model.OpenAiCompatibleClient;
 import com.iafenvoy.assistant.routing.DirectiveGrammar;
 import com.iafenvoy.assistant.text.TextAnnotations;
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.api.SpiritAction.Result;
+import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.config.PsychicServerConfig;
 import com.iafenvoy.psychic.data.SpiritBehavior;
 import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.spirit.SpiritService.TaskCall;
 import com.iafenvoy.psychic.task.SpiritTasks;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -176,9 +177,9 @@ public final class SpiritTaskRouter implements AutoCloseable {
         if (chat.matches()) {
             if (targets.size() != 1) player.sendSystemMessage(Component.translatable("psychic.growth.chat_target"));
             else if (chat.group(1).isBlank())
-                SpiritService.reply(player, targets.getFirst(), Result.error("psychic.growth.chat_usage"));
+                SpiritService.reply(player, targets.getFirst(), SpiritReplies.error("psychic.growth.chat_usage"));
             else if (router == null)
-                SpiritService.reply(player, targets.getFirst(), Result.error("psychic.reply.ai_unavailable"));
+                SpiritService.reply(player, targets.getFirst(), SpiritReplies.error("psychic.reply.ai_unavailable"));
             else router.chat(player, targets.getFirst(), chat.group(1).strip());
             return;
         }
@@ -190,7 +191,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
             DirectiveGrammar.Parse parsed = parses.computeIfAbsent(concepts, key -> SpiritDirectiveRouting.parse(player, text, words, key));
             SpiritDirectiveRouting.Decision directive = SpiritDirectiveRouting.bind(player, target, tasks, words, parsed);
             if (directive.reply().isPresent()) {
-                SpiritService.reply(player, target, Result.error(directive.reply().get()));
+                SpiritService.reply(player, target, SpiritReplies.error(directive.reply().get()));
                 continue;
             }
             if (directive.call().isPresent()) {
@@ -204,16 +205,16 @@ public final class SpiritTaskRouter implements AutoCloseable {
             }
             Optional<SpiritIdentity> state = target.identity().filter(value -> SpiritService.available(player, target, value));
             if (state.isEmpty()) {
-                SpiritService.reply(player, target, Result.error("psychic.reply.access"));
+                SpiritService.reply(player, target, SpiritReplies.error("psychic.reply.access"));
                 continue;
             }
             if (router == null || text.length() > 256) {
-                SpiritService.reply(player, target, Result.error("psychic.reply.unknown"));
+                SpiritService.reply(player, target, SpiritReplies.error("psychic.reply.unknown"));
                 continue;
             }
             List<Tool> tools = tools(tasks.stream().filter(entry -> SpiritTasks.requirements(player.level(), target, entry.value())).toList());
             if (tools.isEmpty()) {
-                SpiritService.reply(player, target, Result.error("psychic.reply.unknown"));
+                SpiritService.reply(player, target, SpiritReplies.error("psychic.reply.unknown"));
                 continue;
             }
             unresolved.computeIfAbsent(tools, ignored -> new ArrayList<>()).add(new BoundTarget(target, state.get().id()));
@@ -226,21 +227,21 @@ public final class SpiritTaskRouter implements AutoCloseable {
         ServerLevel level = player.level();
         SpiritIdentity state = target.identity().filter(value -> SpiritService.available(player, target, value)).orElse(null);
         if (state == null) {
-            SpiritService.reply(player, target, Result.error("psychic.reply.access"));
+            SpiritService.reply(player, target, SpiritReplies.error("psychic.reply.access"));
             return;
         }
         UUID playerId = player.getUUID();
         if (this.chats.containsKey(playerId)) {
-            SpiritService.reply(player, target, Result.error("psychic.reply.ai_busy"));
+            SpiritService.reply(player, target, SpiritReplies.error("psychic.reply.ai_busy"));
             return;
         }
         if (SpiritProgression.chatPending(this.server, state.id())) {
-            SpiritService.reply(player, target, Result.error("psychic.reply.ai_busy"));
+            SpiritService.reply(player, target, SpiritReplies.error("psychic.reply.ai_busy"));
             return;
         }
         SpiritProgression.Reservation reservation = SpiritProgression.reserveChat(level, target).orElse(null);
         if (reservation == null) {
-            SpiritService.reply(player, target, Result.error("psychic.growth.no_mana"));
+            SpiritService.reply(player, target, SpiritReplies.error("psychic.growth.no_mana"));
             return;
         }
         ChatKey key = new ChatKey(playerId, state.id());
@@ -269,12 +270,12 @@ public final class SpiritTaskRouter implements AutoCloseable {
                 if (current == null) return;
                 String answer = error == null && reply != null ? reply.value().replaceAll("\\s+", " ").strip() : "";
                 if (answer.isEmpty()) {
-                    SpiritService.reply(player, current, Result.error("psychic.reply.ai_unavailable"));
+                    SpiritService.reply(player, current, SpiritReplies.error("psychic.reply.ai_unavailable"));
                     return;
                 }
                 answer = answer.substring(0, answer.offsetByCodePoints(0, Math.min(160, answer.codePointCount(0, answer.length()))));
                 if (!SpiritProgression.commitChat(level, current, reservation)) {
-                    SpiritService.reply(player, current, Result.error("psychic.growth.no_mana"));
+                    SpiritService.reply(player, current, SpiritReplies.error("psychic.growth.no_mana"));
                     return;
                 }
                 List<ModelClient.Message> turns = new ArrayList<>(this.history.getOrDefault(key, List.of()));
@@ -339,7 +340,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
         UUID playerId = player.getUUID();
         PendingRoute request = new PendingRoute();
         if (this.pending.putIfAbsent(playerId, request) != null) {
-            player.sendSystemMessage(Result.error("psychic.reply.ai_busy").message());
+            player.sendSystemMessage(Component.translatable("psychic.reply.ai_busy"));
             return;
         }
         this.choices.remove(playerId);
@@ -476,7 +477,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
         if (error != null || route == null) {
             Psychic.LOGGER.debug("Psychic AI routing failed ({})", error instanceof AssistantException assistant ? assistant.reason()
                     : error == null ? "missing reply" : error.getClass().getSimpleName());
-            SpiritService.reply(player, target, Result.error("psychic.reply.ai_unavailable"));
+            SpiritService.reply(player, target, SpiritReplies.error("psychic.reply.ai_unavailable"));
             return;
         }
         if (showChoices && route.task().isEmpty()) {
@@ -487,8 +488,8 @@ public final class SpiritTaskRouter implements AutoCloseable {
                 return;
             }
         }
-        Result result = route.task().flatMap(value -> resolve(SpiritService.callableTasks(player, target), MaterialWords.forPlayer(player), value))
-                .map(task -> task.execute(player, target)).orElseGet(() -> Result.error("psychic.reply.unknown"));
+        Result<Component> result = route.task().flatMap(value -> resolve(SpiritService.callableTasks(player, target), MaterialWords.forPlayer(player), value))
+                .map(task -> task.execute(player, target)).orElseGet(() -> SpiritReplies.error("psychic.reply.unknown"));
         SpiritService.reply(player, target, result);
     }
 

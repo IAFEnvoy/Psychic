@@ -1,12 +1,13 @@
 package com.iafenvoy.psychic.compat;
 
-import com.iafenvoy.psychic.api.SpiritAction;
 import com.iafenvoy.psychic.api.SpiritContext;
+import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.module.builtin.ScriptActions;
 import com.iafenvoy.psychic.spirit.SpiritProgression;
 import com.iafenvoy.psychic.spirit.SpiritService;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import dev.latvian.mods.kubejs.event.*;
 import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
 import net.minecraft.network.chat.Component;
@@ -42,15 +43,15 @@ public final class PsychicKubeJSPlugin implements KubeJSPlugin {
         registry.register(GROUP);
     }
 
-    private static SpiritAction.Result action(Identifier id, SpiritContext context) {
+    private static Result<Component> action(Identifier id, SpiritContext context) {
         SpiritEvent event = new SpiritEvent(context);
         EventResult result = ACTION.post(event, id);
         if (result.interruptTrue()) {
             SpiritProgression.award(context, event.results);
-            return new SpiritAction.Result(true, event.message == null ? Component.translatable("psychic.reply.done") : event.message);
+            return Result.success(event.message == null ? Component.translatable("psychic.reply.done") : event.message);
         }
-        if (result.interruptFalse() && event.message != null) return new SpiritAction.Result(false, event.message);
-        return SpiritAction.Result.error("psychic.reply.script_unavailable");
+        if (result.interruptFalse() && event.message != null) return SpiritReplies.error(event.message);
+        return SpiritReplies.error("psychic.reply.script_unavailable");
     }
 
     private static boolean task(Identifier id, SpiritContext context, int tick) {

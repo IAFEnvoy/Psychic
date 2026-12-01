@@ -14,10 +14,10 @@ import java.util.List;
  * Saves the entity's stack alongside the player's inventory in a single save.
  */
 public final class SpiritFlight {
-    private static final Codec<SpiritFlight> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    private static final Codec<SpiritFlight> CODEC = RecordCodecBuilder.create(i -> i.group(
             ItemStack.CODEC.fieldOf("item").forGetter(SpiritFlight::stack),
             Codec.INT.fieldOf("slot").forGetter(SpiritFlight::slot)
-    ).apply(instance, SpiritFlight::new));
+    ).apply(i, SpiritFlight::new));
     public static final MapCodec<List<SpiritFlight>> FLIGHTS_CODEC = CODEC.listOf()
             .<List<SpiritFlight>>xmap(ArrayList::new, flights -> flights.stream().filter(flight -> !flight.stack().isEmpty()).toList())
             .fieldOf("flights");

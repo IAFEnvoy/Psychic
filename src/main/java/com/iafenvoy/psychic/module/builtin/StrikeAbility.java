@@ -11,13 +11,13 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 public record StrikeAbility(NumberProvider damage, int intervalTicks, int pursuitRange,
                             BiEntityCondition targetCondition, BiEntityAction onHit) implements AbilityType {
     public static final int DEFAULT_PURSUIT_RANGE = 32;
-    public static final MapCodec<StrikeAbility> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+    public static final MapCodec<StrikeAbility> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             NumberProvider.CODEC.fieldOf("damage").forGetter(StrikeAbility::damage),
             Codec.intRange(10, 200).optionalFieldOf("attack_interval_ticks", 20).forGetter(StrikeAbility::intervalTicks),
             Codec.intRange(6, 32).optionalFieldOf("pursuit_range", DEFAULT_PURSUIT_RANGE).forGetter(StrikeAbility::pursuitRange),
             BiEntityCondition.optionalCodec("target_condition").forGetter(StrikeAbility::targetCondition),
             BiEntityAction.optionalCodec("on_hit").forGetter(StrikeAbility::onHit)
-    ).apply(instance, StrikeAbility::new));
+    ).apply(i, StrikeAbility::new));
 
     @Override
     public MapCodec<StrikeAbility> codec() {

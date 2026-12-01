@@ -1,8 +1,8 @@
 package com.iafenvoy.psychic.spirit;
 
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.api.SpiritAction.Result;
 import com.iafenvoy.psychic.api.SpiritContext;
+import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.attachment.BlockSpiritData;
@@ -13,6 +13,7 @@ import com.iafenvoy.psychic.task.SpiritTasks;
 import com.iafenvoy.saturn.data.ability.Ability;
 import com.iafenvoy.saturn.data.action.BlockAction;
 import com.iafenvoy.saturn.data.context.action.BlockActionContext;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.iafenvoy.saturn.util.formula.FormulaContext;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
@@ -47,9 +48,9 @@ public final class SpiritBlockInteraction {
     private SpiritBlockInteraction() {
     }
 
-    public static Result press(SpiritContext context) {
+    public static Result<Component> press(SpiritContext context) {
         Use use = findUse(context);
-        if (use == null) return Result.error("psychic.reply.unsupported");
+        if (use == null) return SpiritReplies.error("psychic.reply.unsupported");
         try {
             return use.click(use.settings.onPress(), 0, 0);
         } finally {
@@ -57,22 +58,22 @@ public final class SpiritBlockInteraction {
         }
     }
 
-    public static Result hold(SpiritContext context, int ticks) {
+    public static Result<Component> hold(SpiritContext context, int ticks) {
         Use use = findUse(context);
-        if (use == null || use.settings.maxHoldTicks() == 0) return Result.error("psychic.reply.unsupported");
+        if (use == null || use.settings.maxHoldTicks() == 0) return SpiritReplies.error("psychic.reply.unsupported");
         if (ticks == 0) ticks = Math.min(40, use.settings.maxHoldTicks());
         if (ticks < 0 || ticks > use.settings.maxHoldTicks())
-            return Result.error("psychic.interaction.duration", use.settings.maxHoldTicks());
-        if (!use.available()) return Result.error("psychic.reply.access");
-        if (!SpiritTasks.submit(context, new Hold(use, ticks))) return Result.error("psychic.reply.busy");
-        return Result.ok("psychic.interaction.hold_started");
+            return SpiritReplies.error("psychic.interaction.duration", use.settings.maxHoldTicks());
+        if (!use.available()) return SpiritReplies.error("psychic.reply.access");
+        if (!SpiritTasks.submit(context, new Hold(use, ticks))) return SpiritReplies.error("psychic.reply.busy");
+        return SpiritReplies.ok("psychic.interaction.hold_started");
     }
 
-    public static Result release(SpiritContext context) {
+    public static Result<Component> release(SpiritContext context) {
         if (!(context.target() instanceof SpiritTarget.Fixed(BlockEntity block)))
-            return Result.error("psychic.reply.unsupported");
+            return SpiritReplies.error("psychic.reply.unsupported");
         return BlockSpiritData.existing(block).map(BlockSpiritData::scheduler).filter(scheduler -> scheduler.cancelChannel(CHANNEL)).isPresent()
-                ? Result.ok("psychic.interaction.released") : Result.error("psychic.interaction.not_holding");
+                ? SpiritReplies.ok("psychic.interaction.released") : SpiritReplies.error("psychic.interaction.not_holding");
     }
 
     private static @Nullable Use findUse(SpiritContext context) {
@@ -133,37 +134,37 @@ public final class SpiritBlockInteraction {
                     && SpiritModules.abilities(this.level, this.context.target()).contains(this.ability);
         }
 
-        private Result click(Optional<BlockAction> action, int duration, int elapsed) {
-            if (!this.available()) return Result.error("psychic.reply.access");
+        private Result<Component> click(Optional<BlockAction> action, int duration, int elapsed) {
+            if (!this.available()) return SpiritReplies.error("psychic.reply.access");
             BlockPos pos = this.block.getBlockPos();
             BlockHitResult hit = this.hit(pos);
-            if (hit == null) return Result.error("psychic.interaction.obstructed");
+            if (hit == null) return SpiritReplies.error("psychic.interaction.obstructed");
             FormulaContext formula = this.formula(duration, elapsed);
             if (!this.ability.value().condition().test(this.player, formula)
                     || NeoForge.EVENT_BUS.post(new SpiritAccessEvent(this.context, USE, Optional.of(pos))).isCanceled())
-                return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.reply.access");
             RightClick event = NeoForge.EVENT_BUS.post(new RightClick(this.player, hit));
             if (event.isCanceled() || event.getUseBlock().isFalse() || !this.sameTarget())
-                return Result.error("psychic.reply.access");
+                return SpiritReplies.error("psychic.reply.access");
             if (action.isPresent()) {
                 this.pressedAt = hit;
                 action.get().execute(new BlockActionContext(this.level, pos, Optional.of(hit.getDirection()), formula));
             } else {
                 BlockState state = this.level.getBlockState(pos);
                 if (!state.getBlock().isEnabled(this.level.enabledFeatures()))
-                    return Result.error("psychic.reply.unsupported");
+                    return SpiritReplies.error("psychic.reply.unsupported");
                 InteractionResult result = state.useItemOn(ItemStack.EMPTY, this.level, this.player, InteractionHand.MAIN_HAND, hit);
                 if (result instanceof InteractionResult.TryEmptyHandInteraction) {
                     result = state.useWithoutItem(this.level, this.player, hit);
                     if (result.consumesAction()) CriteriaTriggers.DEFAULT_BLOCK_USE.trigger(this.player, pos);
                 }
-                if (!result.consumesAction()) return Result.error("psychic.interaction.no_response");
+                if (!result.consumesAction()) return SpiritReplies.error("psychic.interaction.no_response");
                 this.pressedAt = hit;
                 CriteriaTriggers.ANY_BLOCK_USE.trigger(this.player, pos, ItemStack.EMPTY);
                 if (result instanceof InteractionResult.Success success && success.swingSource() != InteractionResult.SwingSource.NONE)
                     this.player.swing(InteractionHand.MAIN_HAND, true);
             }
-            return Result.ok("psychic.interaction.pressed");
+            return SpiritReplies.ok("psychic.interaction.pressed");
         }
 
         private @Nullable BlockHitResult hit(BlockPos pos) {
@@ -218,9 +219,9 @@ public final class SpiritBlockInteraction {
             boolean repeating = this.elapsed % this.use.settings.repeatIntervalTicks() == 0
                     && (this.use.settings.onHold().isPresent() || this.use.settings.onPress().isEmpty());
             if (pressing || repeating) {
-                Result result = this.use.click(pressing ? this.use.settings.onPress() : this.use.settings.onHold(),
+                Result<Component> result = this.use.click(pressing ? this.use.settings.onPress() : this.use.settings.onHold(),
                         this.duration, this.elapsed);
-                if (!result.success()) {
+                if (result.getFailure().isPresent()) {
                     this.failed = true;
                     SpiritService.reply(this.use.player, this.use.context.target(), result);
                     return true;
@@ -239,7 +240,7 @@ public final class SpiritBlockInteraction {
         public void stopped(End reason) {
             this.use.release(this.duration, this.elapsed);
             if (reason == End.COMPLETE && !this.failed)
-                SpiritService.reply(this.use.player, this.use.context.target(), Result.ok("psychic.interaction.hold_done"));
+                SpiritService.reply(this.use.player, this.use.context.target(), SpiritReplies.ok("psychic.interaction.hold_done"));
         }
 
         @Override
