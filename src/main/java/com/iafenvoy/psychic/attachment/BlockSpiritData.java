@@ -2,8 +2,8 @@ package com.iafenvoy.psychic.attachment;
 
 import com.iafenvoy.psychic.data.storage.SpiritData;
 import com.iafenvoy.psychic.registry.PsychicAttachments;
-import com.iafenvoy.psychic.spirit.FurnaceWork.PendingLoad;
-import com.iafenvoy.psychic.task.TaskScheduler;
+import com.iafenvoy.psychic.runtime.FurnaceWork.PendingLoad;
+import com.iafenvoy.psychic.runtime.task.TaskScheduler;
 import com.iafenvoy.saturn.data.storage.DataStorageHolder;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;

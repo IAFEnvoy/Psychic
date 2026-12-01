@@ -2,7 +2,7 @@ package com.iafenvoy.psychic.data.storage;
 
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.data.*;
-import com.iafenvoy.psychic.spirit.SpiritStorage;
+import com.iafenvoy.psychic.runtime.SpiritStorage;
 import com.iafenvoy.saturn.data.storage.DataStorage;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;

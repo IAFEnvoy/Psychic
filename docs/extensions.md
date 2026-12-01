@@ -1,6 +1,6 @@
 # Psychic 扩展指南
 
-代码按 System 的习惯分包。`registry` 声明注册表，`data` 定义可序列化数据，`module/builtin` 提供默认能力，`spirit` 管理通灵和执行权限，`event`、`command` 接入 Minecraft。Saturn 提供 Codec 校验和可翻译文本，Assistant Core 提供离线意图匹配。
+代码按 System 的习惯分包。`registry` 声明注册表，`data` 定义可序列化数据，`data/builtin/action` 和 `data/builtin/ability` 提供内置任务动作与 Saturn 能力，`spirit` 管理通灵和执行权限，`event`、`command` 接入 Minecraft。Saturn 提供 Codec 校验和可翻译文本，Assistant Core 提供离线意图匹配。
 
 通灵组件和方块附件共用 `SpiritIdentity`。它保存 UUID、通灵定义、主名和别名以及可选的主人引用 `EntityReference<LivingEntity>`。服务端按引用中的 UUID 校验命令和任务权限。管理员使用 `/psychic awaken` 或 `/psychic awaken block` 时，匹配通灵定义的目标立即唤醒并归管理员所有。整合包可以用 Saturn 动作决定玩家如何唤醒物品和方块。已唤醒的无主伙伴不接收指令，方块掉落成物品并重新放置时保留原主人状态。
 
@@ -119,7 +119,7 @@
 }
 ```
 
-配置模型后，本地无法解析的聊天指令会发给 AI。游戏进程读取 `PSYCHIC_MODEL_API_KEY`，使用 DeepSeek 端点时也可读取 `DEEPSEEK_API_KEY`。在 Jupiter 的万物通灵服务端配置界面，或在 `config/psychic/psychic-server.json` 的 `ai` 分组中修改 `enabled`、`endpoint`、`model`、`api_key_required` 和 `output_token_parameter`。远程修改需要管理员权限，设置在服务端启动时生效。首次生成 JSON 时会导入旧 `config/psychic-ai.toml` 的设置。默认端点为 DeepSeek Chat Completions。使用无需密钥的本地兼容模型时可把 `api_key_required` 设为 `false`。模型返回的函数仍由服务端校验目标、权限和参数。
+配置模型后，本地无法解析的聊天指令会发给 AI。游戏进程读取 `PSYCHIC_MODEL_API_KEY`，使用 DeepSeek 端点时也可读取 `DEEPSEEK_API_KEY`。在 Jupiter 的万物通灵服务端配置界面，或在 `config/psychic/psychic-server.json` 的 `ai` 分组中修改 `enabled`、`endpoint`、`model`、`api_key_required` 和 `output_token_parameter`。远程修改需要管理员权限，设置在服务端启动时生效。默认端点为 DeepSeek Chat Completions。使用无需密钥的本地兼容模型时可把 `api_key_required` 设为 `false`。模型返回的函数仍由服务端校验目标、权限和参数。
 
 AI 路由可以用 `lookup_registry` 查当前服务端的注册表及注册项，用 `lookup_tag` 查 Tag、成员样本或某注册项所属的 Tag，用 `lookup_recipe` 按 ID、类型、输入或产物查已加载的配方。配方的产物来自配方公开的展示数据。每条指令最多两次只读查询，同名伙伴共用额度。查询与最终决策合计限时 12 秒。每次查询最多返回 6 条结果，查询额度用完后模型只能选任务或报告无匹配。
 

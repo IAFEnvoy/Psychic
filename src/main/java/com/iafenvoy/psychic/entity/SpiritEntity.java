@@ -8,9 +8,9 @@ import com.iafenvoy.psychic.api.TaskPolicy;
 import com.iafenvoy.psychic.data.SpiritBehavior;
 import com.iafenvoy.psychic.data.SpiritState.Pose;
 import com.iafenvoy.psychic.registry.PsychicDataComponents;
-import com.iafenvoy.psychic.spirit.SpiritProgression;
-import com.iafenvoy.psychic.task.SpiritTasks;
-import com.iafenvoy.psychic.task.TaskScheduler;
+import com.iafenvoy.psychic.runtime.SpiritProgression;
+import com.iafenvoy.psychic.runtime.task.SpiritTasks;
+import com.iafenvoy.psychic.runtime.task.TaskScheduler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -41,10 +41,7 @@ import org.joml.Vector3fc;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Comparator;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -700,7 +697,7 @@ public final class SpiritEntity extends PathfinderMob {
             }
             BlockPos target = BlockPos.containing(destination);
             long now = entity.level().getGameTime();
-            if (now >= this.nextPlan && (this.path == null || this.path.isDone() || !target.equals(this.goal))) {
+            if (now >= this.nextPlan && (this.path == null || this.path.isDone() || !Objects.equals(target, this.goal))) {
                 this.goal = target;
                 this.nextPlan = now + REPATH_INTERVAL;
                 this.path = entity.getNavigation().createPath(target, 0, MAX_PATH_LENGTH);

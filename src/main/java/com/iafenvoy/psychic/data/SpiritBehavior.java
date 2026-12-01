@@ -3,7 +3,7 @@ package com.iafenvoy.psychic.data;
 import com.iafenvoy.assistant.routing.DirectiveContract;
 import com.iafenvoy.psychic.api.SpiritAction;
 import com.iafenvoy.psychic.api.TaskPolicy;
-import com.iafenvoy.psychic.spirit.MaterialWords;
+import com.iafenvoy.psychic.runtime.MaterialWords;
 import com.iafenvoy.saturn.util.codec.MiscCodecs;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;

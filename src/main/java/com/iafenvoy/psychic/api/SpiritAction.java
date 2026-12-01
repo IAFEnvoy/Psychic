@@ -2,7 +2,7 @@ package com.iafenvoy.psychic.api;
 
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.registry.PsychicRegistries;
-import com.iafenvoy.psychic.spirit.MaterialWords;
+import com.iafenvoy.psychic.runtime.MaterialWords;
 import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;

@@ -9,7 +9,7 @@ import com.iafenvoy.psychic.data.storage.SpiritData;
 import com.iafenvoy.psychic.data.storage.SpiritStorages;
 import com.iafenvoy.psychic.registry.PsychicAttachments;
 import com.iafenvoy.psychic.registry.PsychicDataComponents;
-import com.iafenvoy.psychic.spirit.SpiritProgression;
+import com.iafenvoy.psychic.runtime.SpiritProgression;
 import com.iafenvoy.saturn.data.storage.DataStorage;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;

@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.mixin;
 
-import com.iafenvoy.psychic.spirit.FurnaceAutomation;
-import com.iafenvoy.psychic.spirit.FurnaceWork;
+import com.iafenvoy.psychic.runtime.FurnaceAutomation;
+import com.iafenvoy.psychic.runtime.FurnaceWork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;

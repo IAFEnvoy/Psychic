@@ -3,8 +3,8 @@ package com.iafenvoy.psychic.event;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.command.PsychicCommands;
 import com.iafenvoy.psychic.config.PsychicServerConfig;
-import com.iafenvoy.psychic.spirit.*;
-import com.iafenvoy.psychic.task.SpiritTasks;
+import com.iafenvoy.psychic.runtime.*;
+import com.iafenvoy.psychic.runtime.task.SpiritTasks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
@@ -142,7 +142,7 @@ public final class SpiritEvents {
     @SubscribeEvent
     public static void leave(EntityLeaveLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof LivingEntity living)
-                || living instanceof ServerPlayer || !SpiritCompanions.existingFlights(living).filter(flights -> !flights.isEmpty()).isPresent())
+                || living instanceof ServerPlayer || SpiritCompanions.existingFlights(living).filter(flights -> !flights.isEmpty()).isEmpty())
             return;
         // Tracking can end while the chunk manager is iterating the owner's entity section.
         MinecraftServer server = level.getServer();
@@ -151,8 +151,8 @@ public final class SpiritEvents {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void recallOnDeath(LivingDeathEvent event) {
-        if (event.getEntity() instanceof LivingEntity living && !(living instanceof ServerPlayer) && living.level() instanceof ServerLevel
-                && SpiritCompanions.existingFlights(living).filter(flights -> !flights.isEmpty()).isPresent())
+        LivingEntity living = event.getEntity();
+        if (!(living instanceof ServerPlayer) && living.level() instanceof ServerLevel && SpiritCompanions.existingFlights(living).filter(flights -> !flights.isEmpty()).isPresent())
             SpiritCompanions.recallEquipment(living);
     }
 

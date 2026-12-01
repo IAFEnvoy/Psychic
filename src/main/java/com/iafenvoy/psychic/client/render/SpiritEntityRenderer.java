@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.client.render;
 
 import com.iafenvoy.psychic.entity.SpiritEntity;
-import com.iafenvoy.psychic.mixin.client.AvatarRendererInvoker;
+import com.iafenvoy.psychic.mixin.AvatarRendererInvoker;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -45,12 +45,12 @@ final class SpiritEntityRenderer extends EntityRenderer<SpiritEntity, SpiritEnti
     }
 
     @Override
-    public State createRenderState() {
+    public @NonNull State createRenderState() {
         return new State();
     }
 
     @Override
-    public void extractRenderState(SpiritEntity entity, State state, float partialTicks) {
+    public void extractRenderState(@NonNull SpiritEntity entity, @NonNull State state, float partialTicks) {
         super.extractRenderState(entity, state, partialTicks);
         SpiritRenderProfile profile = SpiritRenderProfiles.INSTANCE.get(entity.renderProfile());
         if (entity.isWorking()) state.transform = profile.work().orElse(profile.free());
@@ -103,7 +103,7 @@ final class SpiritEntityRenderer extends EntityRenderer<SpiritEntity, SpiritEnti
     }
 
     @Override
-    protected @NonNull AABB getBoundingBoxForCulling(SpiritEntity entity) {
+    protected @NonNull AABB getBoundingBoxForCulling(@NonNull SpiritEntity entity) {
         return super.getBoundingBoxForCulling(entity).inflate(2);
     }
 

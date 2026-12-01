@@ -34,6 +34,6 @@ public final class MaterialLanguageReloader extends SimpleJsonResourceReloadList
 
     @SubscribeEvent
     public static void resources(AddClientReloadListenersEvent event) {
-        event.addListener(Psychic.id("material_language"), MaterialLanguageReloader.INSTANCE);
+        event.addListener(Psychic.id("material_language"), INSTANCE);
     }
 }

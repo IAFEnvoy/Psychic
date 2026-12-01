@@ -5,7 +5,7 @@ import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.storage.SpiritStorages;
 import com.iafenvoy.psychic.network.payload.SpiritGrowthS2CPayload;
 import com.iafenvoy.psychic.network.payload.SpiritGrowthS2CPayload.Entry;
-import com.iafenvoy.psychic.spirit.SpiritProgression;
+import com.iafenvoy.psychic.runtime.SpiritProgression;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

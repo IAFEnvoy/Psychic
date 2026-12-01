@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.api;
 
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.spirit.SpiritProgression;
+import com.iafenvoy.psychic.runtime.SpiritProgression;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;

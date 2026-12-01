@@ -10,7 +10,7 @@
     "FurnaceAccessor"
   ],
   "client": [
-    "client.AvatarRendererInvoker"
+    "AvatarRendererInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -2,7 +2,7 @@ package com.iafenvoy.psychic.registry;
 
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.data.storage.SpiritStorages;
-import com.iafenvoy.psychic.spirit.BlockSpiritTransfer;
+import com.iafenvoy.psychic.runtime.BlockSpiritTransfer;
 import com.iafenvoy.saturn.data.storage.DataStorage;
 import com.iafenvoy.saturn.registry.SaturnResourceKeys;
 import com.mojang.serialization.MapCodec;

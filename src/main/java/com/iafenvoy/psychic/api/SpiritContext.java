@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.api;
 
 import com.iafenvoy.psychic.entity.SpiritEntity;
-import com.iafenvoy.psychic.spirit.SpiritCompanions;
+import com.iafenvoy.psychic.runtime.SpiritCompanions;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;

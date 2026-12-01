@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.registry;
 
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.module.builtin.*;
+import com.iafenvoy.psychic.data.ability.*;
 import com.iafenvoy.saturn.data.ability.AbilityType;
 import com.iafenvoy.saturn.registry.SaturnResourceKeys;
 import com.mojang.serialization.MapCodec;

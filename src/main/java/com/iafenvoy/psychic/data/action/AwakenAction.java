@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.data.action;
 
 import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.spirit.SpiritService;
+import com.iafenvoy.psychic.runtime.SpiritService;
 import com.iafenvoy.saturn.data.action.BlockAction;
 import com.iafenvoy.saturn.data.action.ItemAction;
 import com.iafenvoy.saturn.data.context.action.BlockActionContext;

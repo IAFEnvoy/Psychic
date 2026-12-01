@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.registry;
 
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.spirit.SpiritStorage;
+import com.iafenvoy.psychic.runtime.SpiritStorage;
 import com.iafenvoy.saturn.data.trigger.Trigger;
 import com.iafenvoy.saturn.data.trigger.builtin.BuiltinTrigger;
 import com.iafenvoy.saturn.registry.SaturnResourceKeys;

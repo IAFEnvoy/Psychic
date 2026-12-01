@@ -3,10 +3,10 @@ package com.iafenvoy.psychic.compat;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
+import com.iafenvoy.psychic.data.action.ScriptCallbacks;
 import com.iafenvoy.psychic.entity.SpiritEntity;
-import com.iafenvoy.psychic.module.builtin.ScriptActions;
-import com.iafenvoy.psychic.spirit.SpiritProgression;
-import com.iafenvoy.psychic.spirit.SpiritService;
+import com.iafenvoy.psychic.runtime.SpiritProgression;
+import com.iafenvoy.psychic.runtime.SpiritService;
 import com.iafenvoy.saturn.runtime.resulting.Result;
 import dev.latvian.mods.kubejs.event.*;
 import dev.latvian.mods.kubejs.plugin.KubeJSPlugin;
@@ -32,10 +32,10 @@ public final class PsychicKubeJSPlugin implements KubeJSPlugin {
 
     @Override
     public void init() {
-        ScriptActions.install(PsychicKubeJSPlugin::action,
+        ScriptCallbacks.install(PsychicKubeJSPlugin::action,
                 TASK::hasListeners,
                 PsychicKubeJSPlugin::task);
-        ScriptActions.installSlots(PsychicKubeJSPlugin::slot);
+        ScriptCallbacks.installSlots(PsychicKubeJSPlugin::slot);
     }
 
     @Override

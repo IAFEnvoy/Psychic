@@ -18,7 +18,7 @@ final class SpiritRenderProfiles extends SimpleJsonResourceReloadListener<Spirit
     }
 
     @Override
-    protected void apply(Map<Identifier, SpiritRenderProfile> prepared, @NonNull ResourceManager manager, @NonNull ProfilerFiller profiler) {
+    protected void apply(@NonNull Map<Identifier, SpiritRenderProfile> prepared, @NonNull ResourceManager manager, @NonNull ProfilerFiller profiler) {
         this.profiles = Map.copyOf(prepared);
     }
 

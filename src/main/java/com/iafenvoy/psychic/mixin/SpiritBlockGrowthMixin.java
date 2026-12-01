@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.mixin;
 
 import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.spirit.SpiritProgression;
+import com.iafenvoy.psychic.runtime.SpiritProgression;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.spongepowered.asm.mixin.Mixin;

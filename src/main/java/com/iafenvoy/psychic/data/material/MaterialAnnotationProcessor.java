@@ -6,7 +6,7 @@ import com.iafenvoy.assistant.text.TextAnnotations;
 import com.iafenvoy.assistant.text.TextAnnotator;
 import com.iafenvoy.psychic.network.payload.SpiritCallC2SPayload;
 import com.iafenvoy.psychic.network.payload.StructureReferencesS2CPayload;
-import com.iafenvoy.psychic.spirit.MaterialWords;
+import com.iafenvoy.psychic.runtime.MaterialWords;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.RegistryAccess;
