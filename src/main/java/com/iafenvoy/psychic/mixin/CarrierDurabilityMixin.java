@@ -16,12 +16,11 @@ import java.util.function.Consumer;
 public abstract class CarrierDurabilityMixin {
     @WrapOperation(method = "applyDamage(ILnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Consumer;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;shrink(I)V"))
-    private void psychic$fracture(ItemStack stack, int count, Operation<Void> original, int damage,
-                                  LivingEntity user, Consumer<Item> onBreak) {
-        if (user instanceof ServerPlayer player) {
-            CarrierRecovery.Fracture fracture = CarrierRecovery.capture(player, stack);
-            original.call(stack, count);
-            if (fracture != null) CarrierRecovery.fractured(player, stack, fracture);
-        } else original.call(stack, count);
+    private void psychic$fracture(ItemStack stack, int amount, Operation<Void> original, int newDamage, LivingEntity player, Consumer<Item> onBreak) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            CarrierRecovery.Fracture fracture = CarrierRecovery.capture(serverPlayer, stack);
+            original.call(stack, amount);
+            if (fracture != null) CarrierRecovery.fractured(serverPlayer, stack, fracture);
+        } else original.call(stack, amount);
     }
 }

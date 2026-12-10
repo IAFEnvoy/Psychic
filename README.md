@@ -1,6 +1,6 @@
 # Psychic
 
-Psychic is a Minecraft mod that turns tools, weapons, and machines into companions. Players can name companions and give
+Psychic is a mod that turns tools, weapons, and machines into companions. Players can name companions and give
 them orders through chat.
 
 ## Features

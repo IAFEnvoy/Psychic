@@ -25,10 +25,10 @@ public abstract class SpiritGuardMixin {
     }
 
     @Inject(method = "checkTotemDeathProtection", at = @At("RETURN"), cancellable = true)
-    private void psychic$guard(DamageSource damage, CallbackInfoReturnable<Boolean> result) {
+    private void psychic$guard(DamageSource killingDamage, CallbackInfoReturnable<Boolean> result) {
         if (!result.getReturnValueZ() && this.psychic$self() instanceof ServerPlayer player
                 && this.damageContainers != null && !this.damageContainers.isEmpty()
-                && SpiritGuard.protect(player, damage, this.damageContainers.peek().getNewDamage())) {
+                && SpiritGuard.protect(player, killingDamage, this.damageContainers.peek().getNewDamage())) {
             result.setReturnValue(true);
         }
     }
