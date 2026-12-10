@@ -1,8 +1,9 @@
 package com.iafenvoy.psychic.client;
 
 import com.iafenvoy.psychic.menu.CarrierTransferMenu;
-import com.iafenvoy.psychic.registry.PsychicMenus;
+import com.iafenvoy.psychic.network.payload.CarrierTransferPreview;
 import com.iafenvoy.psychic.registry.PsychicItems;
+import com.iafenvoy.psychic.registry.PsychicMenus;
 import com.iafenvoy.psychic.runtime.CarrierTransfer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -13,6 +14,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 
@@ -37,7 +39,7 @@ public final class CarrierTransferScreen extends AbstractContainerScreen<Carrier
     protected void init() {
         super.init();
         this.confirm = this.addRenderableWidget(Button.builder(CarrierTransfer.message("confirm"), button -> {
-            var preview = this.menu.preview();
+            CarrierTransferPreview preview = this.menu.preview();
             if (preview.ready() && this.menu.getCarried().isEmpty() && this.minecraft.gameMode != null)
                 this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, preview.revision());
         }).bounds(this.leftPos + 43, this.topPos + 107, 106, 20).build());
@@ -45,7 +47,7 @@ public final class CarrierTransferScreen extends AbstractContainerScreen<Carrier
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         this.confirm.active = this.menu.preview().ready() && this.menu.getCarried().isEmpty();
         this.confirm.setMessage(CarrierTransfer.message(this.menu.getSlot(0).getItem().is(PsychicItems.SPIRIT_FRAGMENT.get())
                 ? "confirm_recovery" : "confirm"));
@@ -72,13 +74,13 @@ public final class CarrierTransferScreen extends AbstractContainerScreen<Carrier
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         super.extractLabels(graphics, mouseX, mouseY);
         this.label(graphics, "fragment_slot", 42);
         this.label(graphics, "target_slot", 96);
         this.label(graphics, "medium_slot", 150);
         graphics.fill(13, 59, 179, 103, 0xffeeeeee);
-        var preview = this.menu.preview();
+        CarrierTransferPreview preview = this.menu.preview();
         graphics.textWithWordWrap(this.font, preview.message(), 18, 64, 156, 0xff333333, false);
         List<Component> roles = preview.roles();
         if (roles.isEmpty()) return;
@@ -87,9 +89,9 @@ public final class CarrierTransferScreen extends AbstractContainerScreen<Carrier
     }
 
     @Override
-    protected void extractTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractTooltip(@NonNull GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         super.extractTooltip(graphics, mouseX, mouseY);
-        var roles = this.menu.preview().roles();
+        List<Component> roles = this.menu.preview().roles();
         if (!roles.isEmpty() && this.menu.getCarried().isEmpty()
                 && mouseX >= this.leftPos + 13 && mouseX < this.leftPos + 179
                 && mouseY >= this.topPos + 86 && mouseY < this.topPos + 103)

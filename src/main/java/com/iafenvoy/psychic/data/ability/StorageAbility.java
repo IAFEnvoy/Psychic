@@ -6,8 +6,7 @@ import com.mojang.serialization.MapCodec;
 
 public record StorageAbility(int slots) implements AbilityType {
     public static final int MAX_SLOTS = 27;
-    public static final MapCodec<StorageAbility> CODEC = Codec.intRange(1, MAX_SLOTS).fieldOf("slots")
-            .xmap(StorageAbility::new, StorageAbility::slots);
+    public static final MapCodec<StorageAbility> CODEC = Codec.intRange(1, MAX_SLOTS).fieldOf("slots").xmap(StorageAbility::new, StorageAbility::slots);
 
     @Override
     public MapCodec<StorageAbility> codec() {

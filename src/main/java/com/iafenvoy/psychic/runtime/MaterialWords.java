@@ -5,6 +5,8 @@ import com.iafenvoy.assistant.text.TextAnnotator;
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.data.material.MaterialLanguage;
 import com.mojang.datafixers.util.Either;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -32,7 +34,7 @@ public final class MaterialWords {
     private final Map<String, Set<Identifier>> localizedItems = new HashMap<>();
     private final Map<String, Set<Identifier>> localizedBlocks = new HashMap<>();
     private final Map<String, Set<Identifier>> localizedItemTags = new HashMap<>();
-    private final Map<String, Set<Integer>> localizedQuantities = new HashMap<>();
+    private final Map<String, IntSet> localizedQuantities = new HashMap<>();
     private final Map<String, Integer> units = new HashMap<>();
     private final Map<String, Integer> quantities = new HashMap<>();
     private final Map<String, Integer> digits = new HashMap<>();
@@ -42,6 +44,7 @@ public final class MaterialWords {
     private final Pattern suffix;
     private final Pattern multiplied;
     private final Pattern quantityMentions;
+
     private MaterialWords(List<MaterialLanguage> languages, String text, TextAnnotations annotations) {
         String tens = null;
         for (MaterialLanguage language : languages) {
@@ -67,7 +70,7 @@ public final class MaterialWords {
         }
         for (TextAnnotations.Quantity quantity : annotations.quantities()) {
             String word = normalize(quantity.span().text(text));
-            this.localizedQuantities.computeIfAbsent(word, ignored -> new HashSet<>()).add(quantity.value());
+            this.localizedQuantities.computeIfAbsent(word, ignored -> new IntOpenHashSet()).add(quantity.value());
         }
         this.ten = tens;
         Set<String> symbols = new HashSet<>(this.digits.keySet());
@@ -213,8 +216,8 @@ public final class MaterialWords {
         if (fixed != null) return fixed;
         Matcher matcher = this.count.matcher(text);
         if (!matcher.matches()) {
-            Set<Integer> values = this.localizedQuantities.getOrDefault(text, Set.of());
-            return values.size() == 1 ? values.iterator().next() : 0;
+            IntSet values = this.localizedQuantities.get(text);
+            return values != null && values.size() == 1 ? values.iterator().nextInt() : 0;
         }
         String number = matcher.group(1);
         int value = Character.isDigit(number.charAt(0)) ? Integer.parseInt(number) : this.writtenNumber(number);

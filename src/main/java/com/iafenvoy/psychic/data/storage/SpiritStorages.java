@@ -4,8 +4,8 @@ import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.data.*;
 import com.iafenvoy.psychic.runtime.SpiritStorage;
 import com.iafenvoy.saturn.data.storage.DataStorage;
-import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -36,8 +36,7 @@ public final class SpiritStorages {
     }
 
     public static final class Achievements extends Value<Map<Identifier, AchievementProgress>> {
-        public static final MapCodec<Achievements> CODEC = Codec.unboundedMap(Identifier.CODEC, AchievementProgress.CODEC)
-                .fieldOf("progress").xmap(Achievements::new, Achievements::value);
+        public static final MapCodec<Achievements> CODEC = Codec.unboundedMap(Identifier.CODEC, AchievementProgress.CODEC).fieldOf("progress").xmap(Achievements::new, Achievements::value);
 
         public Achievements(Map<Identifier, AchievementProgress> value) {
             super(Map.copyOf(value));
@@ -70,8 +69,7 @@ public final class SpiritStorages {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Value<?> storage && this.getClass() == storage.getClass()
-                    && this.value.equals(storage.value);
+            return other instanceof Value<?> storage && this.getClass() == storage.getClass() && this.value.equals(storage.value);
         }
 
         @Override
@@ -81,8 +79,7 @@ public final class SpiritStorages {
     }
 
     public static final class State extends Value<SpiritState> {
-        public static final MapCodec<State> CODEC = SpiritState.CODEC
-                .xmap(State::new, State::value);
+        public static final MapCodec<State> CODEC = SpiritState.CODEC.xmap(State::new, State::value);
 
         public State(SpiritState value) {
             super(value);
@@ -100,8 +97,7 @@ public final class SpiritStorages {
     }
 
     public static final class Identity extends Value<SpiritIdentity> {
-        public static final MapCodec<Identity> CODEC = SpiritIdentity.CODEC
-                .xmap(Identity::new, Identity::value);
+        public static final MapCodec<Identity> CODEC = SpiritIdentity.CODEC.xmap(Identity::new, Identity::value);
 
         public Identity(SpiritIdentity value) {
             super(value);
@@ -119,8 +115,7 @@ public final class SpiritStorages {
     }
 
     public static final class Cargo extends Value<List<TaskCargo>> {
-        public static final MapCodec<Cargo> CODEC = TaskCargo.CONTENTS_CODEC.fieldOf("cargo")
-                .xmap(Cargo::new, Cargo::value);
+        public static final MapCodec<Cargo> CODEC = TaskCargo.CONTENTS_CODEC.fieldOf("cargo").xmap(Cargo::new, Cargo::value);
 
         public Cargo(List<TaskCargo> value) {
             super(List.copyOf(value));
@@ -138,8 +133,7 @@ public final class SpiritStorages {
     }
 
     public static final class Inventory extends Value<ItemContainerContents> {
-        public static final MapCodec<Inventory> CODEC = SpiritStorage.CODEC.fieldOf("inventory")
-                .xmap(Inventory::new, Inventory::value);
+        public static final MapCodec<Inventory> CODEC = SpiritStorage.CODEC.fieldOf("inventory").xmap(Inventory::new, Inventory::value);
 
         public Inventory(ItemContainerContents value) {
             super(value);
@@ -157,8 +151,7 @@ public final class SpiritStorages {
     }
 
     public static final class Order extends Value<FurnaceOrder> {
-        public static final MapCodec<Order> CODEC = FurnaceOrder.CODEC.fieldOf("order")
-                .xmap(Order::new, Order::value);
+        public static final MapCodec<Order> CODEC = FurnaceOrder.CODEC.fieldOf("order").xmap(Order::new, Order::value);
 
         public Order(FurnaceOrder value) {
             super(value);
@@ -172,8 +165,7 @@ public final class SpiritStorages {
         @Override
         public Order copy() {
             FurnaceOrder value = this.value();
-            return new Order(new FurnaceOrder(value.requester(), value.ingredient().copy(), value.result().copy(),
-                    value.remaining(), value.produced(), value.outputCount(), value.experiencePerItem()));
+            return new Order(new FurnaceOrder(value.requester(), value.ingredient().copy(), value.result().copy(), value.remaining(), value.produced(), value.outputCount(), value.experiencePerItem()));
         }
 
         @Override
@@ -190,14 +182,12 @@ public final class SpiritStorages {
         @Override
         public int hashCode() {
             FurnaceOrder value = this.value();
-            return Objects.hash(value.requester(), value.remaining(), value.produced(), value.outputCount(), value.experiencePerItem(),
-                    ItemStack.hashItemAndComponents(value.ingredient()), ItemStack.hashItemAndComponents(value.result()));
+            return Objects.hash(value.requester(), value.remaining(), value.produced(), value.outputCount(), value.experiencePerItem(), ItemStack.hashItemAndComponents(value.ingredient()), ItemStack.hashItemAndComponents(value.result()));
         }
     }
 
     public static final class Trigger extends Value<FurnaceTrigger> {
-        public static final MapCodec<Trigger> CODEC = FurnaceTrigger.CODEC
-                .xmap(Trigger::new, Trigger::value);
+        public static final MapCodec<Trigger> CODEC = FurnaceTrigger.CODEC.xmap(Trigger::new, Trigger::value);
 
         public Trigger(FurnaceTrigger value) {
             super(value);

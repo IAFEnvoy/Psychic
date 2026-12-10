@@ -33,9 +33,8 @@ final class PsychicJadeClient {
     static void register(IWailaClientRegistration registration) {
         registration.registerBlockComponent(new GrowthComponent<>(), Block.class);
         registration.registerEntityComponent(new GrowthComponent<>(), SpiritEntity.class);
-        RayTracing.INSTANCE.entityFilter = RayTracing.INSTANCE.entityFilter.and(entity ->
-                !(entity instanceof SpiritEntity spirit && spirit.isMounted()));
-        registration.addRayTraceCallback((hit, accessor, original) -> {
+        RayTracing.INSTANCE.entityFilter = RayTracing.INSTANCE.entityFilter.and(entity -> !(entity instanceof SpiritEntity spirit && spirit.isMounted()));
+        registration.addRayTraceCallback((hit, accessor, _) -> {
             LocalPlayer player = Minecraft.getInstance().player;
             if (player == null) return accessor;
             Vec3 eye = player.getEyePosition();
@@ -72,12 +71,9 @@ final class PsychicJadeClient {
             if (name != null) accessor.decodeFromNbt(ComponentSerialization.STREAM_CODEC, name).ifPresent(component -> {
                 if (!tooltip.replace(JadeIds.CORE_OBJECT_NAME, component)) tooltip.add(component);
             });
-            Component label = Component.literal(String.format(Locale.ROOT, "%.1f/%d",
-                    (double) mana / SpiritGrowthProfile.MANA_SCALE,
-                    capacity / SpiritGrowthProfile.MANA_SCALE));
+            Component label = Component.literal(String.format(Locale.ROOT, "%.1f/%d", (double) mana / SpiritGrowthProfile.MANA_SCALE, capacity / SpiritGrowthProfile.MANA_SCALE));
             ProgressStyle style = JadeUI.progressStyle().canDecrease(true).fitContentX(true);
-            ResizeableElement bar = JadeUI.progress(new ProgressView(ProgressView.Part.of((float) mana / capacity, 0xFF4BA9F4),
-                    null, style, BoxStyle.nestedBox()), 94, 12);
+            ResizeableElement bar = JadeUI.progress(new ProgressView(ProgressView.Part.of((float) mana / capacity, 0xFF4BA9F4), null, style, BoxStyle.nestedBox()), 94, 12);
             tooltip.add(new ManaBar(bar, label));
         }
     }

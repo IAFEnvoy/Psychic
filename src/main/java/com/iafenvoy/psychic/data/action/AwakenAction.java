@@ -14,8 +14,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.NonNull;
 
 public record AwakenAction(boolean assignOwner) implements ItemAction, BlockAction {
-    public static final MapCodec<AwakenAction> CODEC = Codec.BOOL.optionalFieldOf("assign_owner", true)
-            .xmap(AwakenAction::new, AwakenAction::assignOwner);
+    public static final MapCodec<AwakenAction> CODEC = Codec.BOOL.optionalFieldOf("assign_owner", true).xmap(AwakenAction::new, AwakenAction::assignOwner);
 
     @Override
     public @NonNull MapCodec<AwakenAction> codec() {
@@ -25,17 +24,15 @@ public record AwakenAction(boolean assignOwner) implements ItemAction, BlockActi
     @Override
     public void execute(@NonNull ItemActionContext context) {
         if (context.holder().level() instanceof ServerLevel level)
-            SpiritService.awaken(level, new SpiritTarget.Carried(context.stack()),
-                    context.holder() instanceof LivingEntity holder ? holder : null, this.assignOwner);
+            SpiritService.awaken(level, new SpiritTarget.Carried(context.stack()), context.holder() instanceof LivingEntity holder ? holder : null, this.assignOwner);
     }
 
     @Override
     public void execute(@NonNull BlockActionContext context) {
-        if (!(context.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
-                || !level.hasChunkAt(context.pos())) return;
+        if (!(context.level() instanceof ServerLevel level) || !level.getServer().isSameThread() || !level.hasChunkAt(context.pos()))
+            return;
         BlockEntity block = level.getBlockEntity(context.pos());
         if (block != null)
-            SpiritService.awaken(level, new SpiritTarget.Fixed(block),
-                    context.formula().caster() instanceof LivingEntity caster ? caster : null, this.assignOwner);
+            SpiritService.awaken(level, new SpiritTarget.Fixed(block), context.formula().caster() instanceof LivingEntity caster ? caster : null, this.assignOwner);
     }
 }

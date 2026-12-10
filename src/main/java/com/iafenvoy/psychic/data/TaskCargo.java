@@ -1,9 +1,9 @@
 package com.iafenvoy.psychic.data;
 
-import com.mojang.serialization.Codec;
 import com.iafenvoy.psychic.Psychic;
-import net.minecraft.resources.Identifier;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 
 import java.util.List;

@@ -8,6 +8,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 
@@ -23,7 +24,7 @@ public record CarrierTransferPreview(int container, int revision, boolean ready,
             CarrierTransferPreview::new);
 
     @Override
-    public Type<CarrierTransferPreview> type() {
+    public @NonNull Type<CarrierTransferPreview> type() {
         return TYPE;
     }
 }

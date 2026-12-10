@@ -11,7 +11,7 @@ import com.iafenvoy.psychic.api.TaskPolicy;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.*;
 import com.iafenvoy.psychic.data.ability.StrikeAbility;
-import com.iafenvoy.psychic.data.action.AssistAction;
+import com.iafenvoy.psychic.data.spirit.builtin.AssistAction;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.event.SpiritAccessEvent;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
@@ -54,6 +54,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 public final class SpiritService {
     private static final double ASSIST_RANGE = 6;
@@ -479,12 +480,13 @@ public final class SpiritService {
         if (!attack.allowsStrike(attack.formula())) return SpiritReplies.error("psychic.reply.unsupported");
         if (!SpiritTasks.submit(context, attack))
             return SpiritReplies.error("psychic.reply.busy");
-        if (owner instanceof ServerPlayer) ATTACKS.computeIfAbsent(owner, ignored -> new HashMap<>()).put(victim.getUUID(), attack);
+        if (owner instanceof ServerPlayer)
+            ATTACKS.computeIfAbsent(owner, ignored -> new HashMap<>()).put(victim.getUUID(), attack);
         return SpiritReplies.ok("psychic.reply.assist");
     }
 
     static void finishAttack(LivingEntity owner, LivingEntity victim, SpiritAttack attack) {
-        var attacks = ATTACKS.get(owner);
+        Map<UUID, SpiritAttack> attacks = ATTACKS.get(owner);
         if (attacks != null && attacks.remove(victim.getUUID(), attack) && attacks.isEmpty()) ATTACKS.remove(owner);
     }
 
@@ -512,7 +514,7 @@ public final class SpiritService {
     }
 
     static boolean strike(LivingEntity owner, SpiritEntity entity, LivingEntity victim, float damage,
-                       BiEntityAction onHit, FormulaContext formula) {
+                          BiEntityAction onHit, FormulaContext formula) {
         ServerLevel level = (ServerLevel) owner.level();
         DamageSource source = owner.damageSources().source(owner instanceof ServerPlayer ? DamageTypes.PLAYER_ATTACK : DamageTypes.MOB_ATTACK, entity, owner);
         LivingEntity previous = APPLYING_ASSIST.get();
@@ -564,7 +566,7 @@ public final class SpiritService {
     private static Result<Component> collectAt(SpiritContext context, SpiritEntity entity) {
         ServerPlayer player = context.player();
         Vec3 origin = entity.position();
-        java.util.function.Predicate<ItemEntity> reachable = item -> canCollect(player, item) && item.distanceToSqr(origin) <= 4
+        Predicate<ItemEntity> reachable = item -> canCollect(player, item) && item.distanceToSqr(origin) <= 4
                 && player.level().clip(new ClipContext(origin, item.getBoundingBox().getCenter(),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity)).getType() == HitResult.Type.MISS;
         List<ItemEntity> nearby = context.teamWork().isPresent()

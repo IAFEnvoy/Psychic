@@ -3,12 +3,7 @@ package com.iafenvoy.psychic.runtime;
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritTarget.Carried;
 import com.iafenvoy.psychic.attachment.CarrierRecoveryData;
-import com.iafenvoy.psychic.data.CarrierTransferRule;
-import com.iafenvoy.psychic.data.RecoveryToken;
-import com.iafenvoy.psychic.data.SpiritGrowth;
-import com.iafenvoy.psychic.data.SpiritGrowthProfile;
-import com.iafenvoy.psychic.data.SpiritIdentity;
-import com.iafenvoy.psychic.data.SpiritState;
+import com.iafenvoy.psychic.data.*;
 import com.iafenvoy.psychic.data.storage.SpiritStorages;
 import com.iafenvoy.psychic.event.CarrierTransferEvent;
 import com.iafenvoy.psychic.registry.PsychicDataComponents;
@@ -16,6 +11,7 @@ import com.iafenvoy.psychic.registry.PsychicItems;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,11 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 public final class CarrierTransfer {
     public static final int MAX_ROLES = 12;
@@ -36,7 +28,9 @@ public final class CarrierTransfer {
     private CarrierTransfer() {
     }
 
-    /** Validate the current three inputs and stage the replacement without changing any live stack. */
+    /**
+     * Validate the current three inputs and stage the replacement without changing any live stack.
+     */
     public static Check check(ServerPlayer player, ItemStack source, ItemStack target, ItemStack medium) {
         ServerLevel level = player.level();
         if (!level.getServer().isSameThread() || !player.isAlive() || player.isRemoved() || player.isSpectator())
@@ -62,10 +56,10 @@ public final class CarrierTransfer {
         if (target.getCount() != 1 || target.has(PsychicDataComponents.SPIRIT_DATA)
                 || target.is(PsychicItems.SPIRIT_FRAGMENT.get())) return error("target");
         Carried replacement = new Carried(target.copy());
-        var definition = SpiritService.definition(level, replacement).orElse(null);
+        Holder.Reference<SpiritDefinition> definition = SpiritService.definition(level, replacement).orElse(null);
         if (definition == null) return error("target");
 
-        var rule = level.registryAccess().lookupOrThrow(PsychicResourceKeys.CARRIER_TRANSFER).listElements()
+        Holder.Reference<CarrierTransferRule> rule = level.registryAccess().lookupOrThrow(PsychicResourceKeys.CARRIER_TRANSFER).listElements()
                 .filter(entry -> (!recovering || entry.value().recovery().isPresent())
                         && previous.stack().is(entry.value().source()) && target.is(entry.value().target()))
                 .min(Comparator.<Holder.Reference<CarrierTransferRule>>comparingInt(entry -> entry.value().priority())
@@ -98,7 +92,7 @@ public final class CarrierTransfer {
                 .sorted(Comparator.comparing(entry -> entry.value().wheel().isEmpty()))
                 .limit(MAX_ROLES)
                 .map(entry -> {
-                    var behavior = entry.value();
+                    SpiritBehavior behavior = entry.value();
                     Component title = behavior.wheel().<Component>map(wheel -> Component.translatable(wheel.title()))
                             .orElseGet(() -> Component.literal(behavior.commands().isEmpty()
                                     ? entry.key().identifier().toString() : behavior.commands().getFirst()));
@@ -109,7 +103,9 @@ public final class CarrierTransfer {
                 message(recovering ? "recovery_preview" : "preview", rank, manaText(mana), manaText(limit), cost.count()), roles);
     }
 
-    /** Called by the owning menu after it has matched the request to its current preview. */
+    /**
+     * Called by the owning menu after it has matched the request to its current preview.
+     */
     public static @Nullable Component approve(ServerPlayer player, ItemStack source, ItemStack target, Prepared prepared) {
         ServerLevel level = player.level();
         Identifier operation = prepared.recovery() == null ? OPERATION : CarrierRecovery.OPERATION;
@@ -118,7 +114,7 @@ public final class CarrierTransfer {
             return message("access");
 
         ItemStack previous = prepared.recovery() == null ? source.copy() : CarrierRecoveryData.of(player).carrier(prepared.recovery());
-        var event = new CarrierTransferEvent(player, new Carried(previous), prepared.replacement());
+        CarrierTransferEvent event = new CarrierTransferEvent(player, new Carried(previous), prepared.replacement());
         return NeoForge.EVENT_BUS.post(event).isCanceled() ? message("access") : null;
     }
 
@@ -134,7 +130,7 @@ public final class CarrierTransfer {
     }
 
     private static Component names(List<Component> names) {
-        var text = Component.empty();
+        MutableComponent text = Component.empty();
         for (Component name : names) {
             if (!text.getSiblings().isEmpty()) text.append(", ");
             text.append(name);

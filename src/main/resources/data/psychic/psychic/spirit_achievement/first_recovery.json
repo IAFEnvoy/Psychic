@@ -1,0 +1,12 @@
+{
+  "title": "achievement.psychic.first_recovery.title",
+  "description": "achievement.psychic.first_recovery.description",
+  "criterion": {
+    "type": "psychic:event",
+    "event": "psychic:carrier_recovery"
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.first_recovery.message"
+  }
+}

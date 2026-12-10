@@ -1,5 +1,6 @@
 package com.iafenvoy.psychic.runtime;
 
+import com.google.common.collect.ImmutableListMultimap;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget.Carried;
@@ -11,8 +12,11 @@ import com.iafenvoy.psychic.entity.SpiritEntity.FlightLeg;
 import com.iafenvoy.psychic.entity.SpiritEntity.FlightProgress;
 import com.iafenvoy.psychic.runtime.task.SpiritTasks;
 import com.iafenvoy.saturn.runtime.resulting.Result;
+import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -68,7 +72,7 @@ public final class MaterialFetch {
         List<TaskCargo> cargo = target.storage(SpiritStorages.CARGO, SpiritStorages.Cargo.class).map(SpiritStorages.Cargo::value).orElse(null);
         if (cargo == null) return 0;
         List<TaskCargo> remaining = new ArrayList<>();
-        Map<net.minecraft.resources.Identifier, Integer> deliveredByBehavior = new LinkedHashMap<>();
+        Object2IntLinkedOpenHashMap<Identifier> deliveredByBehavior = new Object2IntLinkedOpenHashMap<>();
         int delivered = 0;
         long experience = 0;
         try (Transaction transaction = Transaction.openRoot()) {
@@ -76,7 +80,7 @@ public final class MaterialFetch {
             for (TaskCargo batch : cargo) {
                 int inserted = inventory.insert(batch.resource(), batch.amount(), transaction);
                 delivered += inserted;
-                if (inserted > 0) deliveredByBehavior.merge(batch.behavior(), inserted, Integer::sum);
+                if (inserted > 0) deliveredByBehavior.addTo(batch.behavior(), inserted);
                 experience += (long) inserted * batch.experiencePerItem();
                 if (inserted < batch.amount())
                     remaining.add(new TaskCargo(batch.resource(), batch.amount() - inserted, batch.experiencePerItem(), batch.behavior()));
@@ -86,7 +90,8 @@ public final class MaterialFetch {
         }
         if (remaining.isEmpty()) target.clearStorage(SpiritStorages.CARGO);
         else target.storage(SpiritStorages.CARGO, new SpiritStorages.Cargo(remaining));
-        deliveredByBehavior.forEach((behavior, count) -> SpiritAchievements.result(player.level(), target, behavior, SpiritAchievements.DELIVERED, count));
+        for (Object2IntMap.Entry<Identifier> entry : deliveredByBehavior.object2IntEntrySet())
+            SpiritAchievements.result(player.level(), target, entry.getKey(), SpiritAchievements.DELIVERED, entry.getIntValue());
         SpiritProgression.award(player.level(), target, experience);
         player.getInventory().setChanged();
         return delivered;
@@ -97,7 +102,8 @@ public final class MaterialFetch {
         private final SpiritEntity entity;
         private final MaterialSources.FetchRequest request;
         private final Component materialName;
-        private final List<Map.Entry<MaterialSources.Source, List<MaterialSources.Pickup>>> stops;
+        private final ImmutableListMultimap<MaterialSources.Source, MaterialSources.Pickup> pickupsBySource;
+        private final List<MaterialSources.Source> stops;
         private final double range;
         private FlightLeg leg;
         private int index;
@@ -111,16 +117,17 @@ public final class MaterialFetch {
             this.entity = entity;
             this.request = request;
             this.materialName = request.name(pickups.getFirst().resource());
-            Map<MaterialSources.Source, List<MaterialSources.Pickup>> stops = new LinkedHashMap<>();
+            ImmutableListMultimap.Builder<MaterialSources.Source, MaterialSources.Pickup> grouped = ImmutableListMultimap.builder();
             for (MaterialSources.Pickup pickup : pickups)
-                stops.computeIfAbsent(pickup.source(), ignored -> new ArrayList<>()).add(pickup);
-            this.stops = List.copyOf(stops.entrySet());
+                grouped.put(pickup.source(), pickup);
+            this.pickupsBySource = grouped.build();
+            this.stops = this.pickupsBySource.keySet().asList();
             this.range = range;
             this.leg = this.outboundLeg();
         }
 
         private FlightLeg outboundLeg() {
-            MaterialSources.Source source = this.stops.get(this.index).getKey();
+            MaterialSources.Source source = this.stops.get(this.index);
             return this.entity.flightLeg(this.range, () -> approach(this.entity, source));
         }
 
@@ -157,7 +164,7 @@ public final class MaterialFetch {
         }
 
         private boolean withdraw() {
-            List<MaterialSources.Pickup> pickups = this.stops.get(this.index).getValue();
+            List<MaterialSources.Pickup> pickups = this.pickupsBySource.get(this.stops.get(this.index));
             try (Transaction transaction = Transaction.openRoot()) {
                 for (MaterialSources.Pickup pickup : pickups) {
                     if (!this.request.matches(pickup.resource()) || !pickup.extract(transaction)) return false;

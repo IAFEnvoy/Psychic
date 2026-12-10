@@ -8,9 +8,9 @@ import com.iafenvoy.psychic.network.payload.SpiritGrowthS2CPayload.Entry;
 import com.iafenvoy.psychic.runtime.SpiritProgression;
 import com.iafenvoy.psychic.runtime.SpiritService;
 import com.iafenvoy.psychic.runtime.SpiritWheel;
-import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;

@@ -11,8 +11,7 @@ import com.mojang.serialization.MapCodec;
 import org.jspecify.annotations.NonNull;
 
 public record ManaCondition(double minimum) implements ItemCondition, BlockCondition {
-    public static final MapCodec<ManaCondition> CODEC = Codec.doubleRange(0, 100_000)
-            .fieldOf("minimum").xmap(ManaCondition::new, ManaCondition::minimum);
+    public static final MapCodec<ManaCondition> CODEC = Codec.doubleRange(0, 100_000).fieldOf("minimum").xmap(ManaCondition::new, ManaCondition::minimum);
 
     @Override
     public @NonNull MapCodec<ManaCondition> codec() {
@@ -20,8 +19,7 @@ public record ManaCondition(double minimum) implements ItemCondition, BlockCondi
     }
 
     private boolean matches(SpiritTarget target) {
-        return SpiritConditionHelper.spirit(target).isPresent() && target.growth()
-                .filter(growth -> growth.mana() / (double) SpiritGrowthProfile.MANA_SCALE >= this.minimum).isPresent();
+        return SpiritConditionHelper.spirit(target).isPresent() && target.growth().filter(growth -> growth.mana() / (double) SpiritGrowthProfile.MANA_SCALE >= this.minimum).isPresent();
     }
 
     @Override

@@ -2,24 +2,18 @@ package com.iafenvoy.psychic.command;
 
 import com.iafenvoy.assistant.text.TextAnnotations;
 import com.iafenvoy.psychic.Psychic;
-import com.iafenvoy.psychic.runtime.SpiritAchievements;
-import com.iafenvoy.psychic.runtime.SpiritWheel;
 import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.SpiritNames;
 import com.iafenvoy.psychic.menu.CarrierTransferMenu;
-import com.iafenvoy.psychic.runtime.CarrierRecovery;
-import com.iafenvoy.psychic.runtime.MaterialWords;
-import com.iafenvoy.psychic.runtime.SpiritCompanions;
-import com.iafenvoy.psychic.runtime.SpiritService;
-import com.iafenvoy.psychic.runtime.SpiritTaskRouter;
-import com.iafenvoy.psychic.runtime.SpiritTeam;
+import com.iafenvoy.psychic.runtime.*;
 import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -29,11 +23,20 @@ import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import java.util.*;
 
+@EventBusSubscriber
 public final class PsychicCommands {
     private PsychicCommands() {
+    }
+
+    @SubscribeEvent
+    public static void commands(RegisterCommandsEvent event) {
+        register(event.getDispatcher());
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -65,7 +68,9 @@ public final class PsychicCommands {
         if (target == null) return tell(player, "psychic.reply.no_target");
         List<Component> entries = SpiritAchievements.describe(player.level(), target);
         if (entries.isEmpty()) return tell(player, "psychic.achievement.empty");
-        entries.forEach(entry -> SpiritService.reply(player, target, entry));
+        player.sendSystemMessage(Component.translatable("psychic.achievement.header", SpiritService.name(target))
+                .withStyle(ChatFormatting.AQUA));
+        entries.forEach(player::sendSystemMessage);
         return entries.size();
     }
 

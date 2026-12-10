@@ -5,18 +5,21 @@ import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.api.TaskExecution.End;
 import com.iafenvoy.psychic.api.TaskPolicy.Kind;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Arbitrates jobs by priority within each control channel.
  */
 public final class TaskScheduler {
     private final List<Job> jobs = new ArrayList<>();
-    private final Map<Identifier, Long> cooldowns = new HashMap<>();
+    private final Object2LongOpenHashMap<Identifier> cooldowns = new Object2LongOpenHashMap<>();
 
     public boolean submit(SpiritContext.Task task, TaskExecution execution, long now) {
         if (task.kind() == Kind.INSTANT || task.kind() == Kind.PASSIVE || this.contains(task.id())
@@ -47,7 +50,7 @@ public final class TaskScheduler {
     }
 
     public void expire(long now) {
-        this.cooldowns.values().removeIf(deadline -> deadline <= now);
+        this.cooldowns.values().removeIf((long deadline) -> deadline <= now);
         for (Job job : List.copyOf(this.jobs)) {
             try {
                 if (!job.execution.valid()) this.finish(job, End.INVALID);
@@ -106,7 +109,10 @@ public final class TaskScheduler {
                     return;
                 }
             }
-            if (!next.execution.manaForTick(starting, false)) {
+            if (!this.jobs.contains(next)) return;
+            boolean ready = next.execution.manaForTick(starting, false);
+            if (!this.jobs.contains(next)) return;
+            if (!ready) {
                 this.waitForMana(next, now);
                 return;
             }
@@ -114,10 +120,13 @@ public final class TaskScheduler {
                 this.finish(next, End.FAILED);
                 return;
             }
+            if (!this.jobs.contains(next)) return;
             this.jobs.stream().filter(job -> job != next && job.state == State.RUNNING && job.execution.channel().equals(channel))
                     .findFirst().ifPresent(this::pause);
             if (!this.jobs.contains(next)) return;
-            if (!next.execution.manaForTick(starting, true)) {
+            boolean paid = next.execution.manaForTick(starting, true);
+            if (!this.jobs.contains(next)) return;
+            if (!paid) {
                 this.waitForMana(next, now);
                 return;
             }

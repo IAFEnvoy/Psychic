@@ -7,13 +7,14 @@ import com.iafenvoy.psychic.command.PsychicCommands;
 import com.iafenvoy.psychic.data.SpiritBehavior;
 import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.SpiritModules;
-import com.iafenvoy.psychic.data.action.EquipSpiritAction;
+import com.iafenvoy.psychic.data.spirit.builtin.EquipSpiritAction;
 import com.iafenvoy.psychic.network.payload.SpiritWheelS2CPayload;
 import com.iafenvoy.psychic.network.payload.SpiritWheelS2CPayload.Entry;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import com.iafenvoy.psychic.runtime.task.SpiritTasks;
 import com.iafenvoy.saturn.api.wheel.WheelEntryKind;
 import com.iafenvoy.saturn.api.wheel.WheelSource;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.iafenvoy.saturn.runtime.wheel.WheelEntryKinds;
 import com.iafenvoy.saturn.runtime.wheel.WheelSourceTypes;
 import net.minecraft.core.Holder;
@@ -27,12 +28,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class SpiritWheel {
     public static final WheelSource SOURCE = new Source();
@@ -70,7 +66,7 @@ public final class SpiritWheel {
             return;
         }
         UUID spirit = target.identity().orElseThrow().id();
-        var dimension = player.level().dimension().identifier();
+        Identifier dimension = player.level().dimension().identifier();
         List<Identifier> ids = behaviors.stream().map(entry -> entry.key().identifier()).toList();
         Snapshot previous = SNAPSHOTS.get(player);
         UUID revision = previous != null && previous.spirit.equals(spirit) && previous.dimension.equals(dimension)
@@ -128,7 +124,7 @@ public final class SpiritWheel {
         if (snapshot == null || !player.isAlive() || player.isSpectator()
                 || !snapshot.dimension.equals(player.level().dimension().identifier())
                 || snapshot.payload.entries().stream().noneMatch(entry -> entry.id().equals(id))) return null;
-        var selection = PsychicCommands.selected(player, SpiritService.nearby(player));
+        Optional<SpiritTarget> selection = PsychicCommands.selected(player, SpiritService.nearby(player));
         if (selection.orElse(null) instanceof SpiritTarget.Carried target
                 && target.identity().map(SpiritIdentity::id).filter(snapshot.spirit::equals).isPresent()
                 && behaviors(player, target).stream().map(entry -> entry.key().identifier()).toList().equals(snapshot.behaviors))
@@ -141,11 +137,30 @@ public final class SpiritWheel {
     }
 
     private static final class Source implements WheelSource {
-        @Override public Identifier id() { return Psychic.id("companion"); }
-        @Override public Component displayName() { return Component.translatable("psychic.wheel.page"); }
-        @Override public boolean configured() { return false; }
-        @Override public List<Identifier> grantSources(LivingEntity entity) { return List.of(); }
-        @Override public List<ItemStack> equipment(LivingEntity entity) { return List.of(); }
+        @Override
+        public Identifier id() {
+            return Psychic.id("companion");
+        }
+
+        @Override
+        public Component displayName() {
+            return Component.translatable("psychic.wheel.page");
+        }
+
+        @Override
+        public boolean configured() {
+            return false;
+        }
+
+        @Override
+        public List<Identifier> grantSources(LivingEntity entity) {
+            return List.of();
+        }
+
+        @Override
+        public List<ItemStack> equipment(LivingEntity entity) {
+            return List.of();
+        }
 
         @Override
         public boolean offers(LivingEntity entity, WheelEntryKind kind, Identifier id) {
@@ -154,9 +169,20 @@ public final class SpiritWheel {
     }
 
     private static final class Kind implements WheelEntryKind {
-        @Override public Identifier id() { return Psychic.id("companion_behavior"); }
-        @Override public Component displayName() { return SOURCE.displayName(); }
-        @Override public boolean holdsEntry() { return true; }
+        @Override
+        public Identifier id() {
+            return Psychic.id("companion_behavior");
+        }
+
+        @Override
+        public Component displayName() {
+            return SOURCE.displayName();
+        }
+
+        @Override
+        public boolean holdsEntry() {
+            return true;
+        }
 
         @Override
         public boolean exists(RegistryAccess access, Identifier id) {
@@ -169,7 +195,7 @@ public final class SpiritWheel {
             if (!source.is(SOURCE)) return false;
             SpiritTarget.Carried target = resolve(player, id);
             if (target == null) return false;
-            var result = SpiritService.execute(player, target, behaviorId(id).orElseThrow(), "", Optional.empty());
+            Result<Component> result = SpiritService.execute(player, target, behaviorId(id).orElseThrow(), "", Optional.empty());
             SpiritService.reply(player, target, result);
             return result.getFailure().isEmpty();
         }

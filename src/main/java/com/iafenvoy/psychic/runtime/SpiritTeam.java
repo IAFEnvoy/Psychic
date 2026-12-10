@@ -1,21 +1,28 @@
 package com.iafenvoy.psychic.runtime;
 
+import com.google.common.collect.ListMultimap;
+import com.google.common.collect.MultimapBuilder;
+import com.iafenvoy.assistant.routing.DirectiveContract;
 import com.iafenvoy.assistant.routing.DirectiveGrammar;
 import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget.Carried;
 import com.iafenvoy.psychic.api.TaskExecution.End;
+import com.iafenvoy.psychic.api.TaskMana;
 import com.iafenvoy.psychic.api.TaskPolicy;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.SpiritBehavior;
+import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.SpiritModules;
-import com.iafenvoy.psychic.data.action.CollectAction;
-import com.iafenvoy.psychic.data.action.FetchAction;
-import com.iafenvoy.psychic.data.action.MineAction;
-import com.iafenvoy.psychic.data.action.MineVeinAction;
+import com.iafenvoy.psychic.data.spirit.builtin.CollectAction;
+import com.iafenvoy.psychic.data.spirit.builtin.FetchAction;
+import com.iafenvoy.psychic.data.spirit.builtin.MineAction;
+import com.iafenvoy.psychic.data.spirit.builtin.MineVeinAction;
+import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.runtime.SpiritService.TaskCall;
 import com.iafenvoy.psychic.runtime.task.SpiritTasks;
-import net.minecraft.core.Holder;
+import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.TickTask;
@@ -25,6 +32,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -37,18 +45,20 @@ public final class SpiritTeam {
     private SpiritTeam() {
     }
 
-    /** Resolves locally against the team's work catalog, then dispatches once. */
+    /**
+     * Resolves locally against the team's work catalog, then dispatches once.
+     */
     public static boolean route(ServerPlayer player, String text, MaterialWords words) {
         List<Carried> targets = SpiritService.carried(player);
         Map<Map<Identifier, List<String>>, DirectiveGrammar.Parse> parses = new HashMap<>();
-        Map<TaskCall, List<Option>> calls = new LinkedHashMap<>();
+        ListMultimap<TaskCall, Option> calls = MultimapBuilder.linkedHashKeys().arrayListValues().build();
         String error = null;
         for (Carried target : targets) {
             List<Holder.Reference<SpiritBehavior>> tasks = SpiritService.callableTasks(player, target).stream()
                     .filter(entry -> entry.value().kind() == TaskPolicy.Kind.ACTIVE).toList();
-            var concepts = SpiritDirectiveRouting.triggerConcepts(player, target, tasks);
-            var parse = parses.computeIfAbsent(concepts, value -> SpiritDirectiveRouting.parse(player, text, words, value));
-            var decision = SpiritDirectiveRouting.bind(player, target, tasks, words, parse);
+            Map<Identifier, List<String>> concepts = SpiritDirectiveRouting.triggerConcepts(player, target, tasks);
+            DirectiveGrammar.Parse parse = parses.computeIfAbsent(concepts, value -> SpiritDirectiveRouting.parse(player, text, words, value));
+            SpiritDirectiveRouting.Decision decision = SpiritDirectiveRouting.bind(player, target, tasks, words, parse);
             if (decision.reply().filter(AMBIGUOUS::equals).isPresent() || decision.reply().filter(NEGATED::equals).isPresent()) {
                 reply(player, decision.reply().orElseThrow());
                 return true;
@@ -60,23 +70,22 @@ public final class SpiritTeam {
             Optional<TaskCall> call = decision.call().or(() ->
                     SpiritService.localTask(player.level().getServer(), text, tasks, words));
             if (call.isEmpty()) continue;
-            option(target, tasks, call.get()).ifPresent(option ->
-                    calls.computeIfAbsent(option.intent(), ignored -> new ArrayList<>()).add(option));
+            option(target, tasks, call.get()).ifPresent(option -> calls.put(option.intent(), option));
         }
         if (calls.isEmpty()) {
             if (error == null) return false;
             reply(player, error);
-        } else if (calls.size() != 1) {
+        } else if (calls.keySet().size() != 1) {
             reply(player, AMBIGUOUS);
         } else {
-            List<Option> options = calls.values().iterator().next();
+            List<Option> options = calls.get(calls.keySet().iterator().next());
             dispatch(player, options);
         }
         return true;
     }
 
     public static void cancelPending(ServerPlayer player) {
-        for (var active : List.copyOf(WORK.values())) {
+        for (Map<Key, Work> active : List.copyOf(WORK.values())) {
             active.values().stream().filter(work -> work.player == player && work.retried && !work.submitted)
                     .toList().forEach(Work::release);
         }
@@ -89,7 +98,7 @@ public final class SpiritTeam {
     static Optional<Option> option(Carried target, List<Holder.Reference<SpiritBehavior>> tasks, TaskCall call) {
         return tasks.stream().filter(entry -> entry.key().identifier().equals(call.id())).findFirst().map(entry -> {
             SpiritBehavior behavior = entry.value();
-            Identifier operation = behavior.routing().map(value -> value.operation()).orElse(call.id());
+            Identifier operation = behavior.routing().map(DirectiveContract::operation).orElse(call.id());
             return new Option(target, call, new TaskCall(operation, call.arguments()), behavior);
         });
     }
@@ -99,7 +108,7 @@ public final class SpiritTeam {
     }
 
     static Aim captureAim(ServerPlayer player) {
-        var hit = player.pick(player.blockInteractionRange(), 1, false);
+        HitResult hit = player.pick(player.blockInteractionRange(), 1, false);
         return hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK
                 ? new Aim(block, player.level().getBlockState(block.getBlockPos())) : new Aim(null, null);
     }
@@ -121,7 +130,7 @@ public final class SpiritTeam {
 
         Object targetKey = aimed != null ? aimed.getBlockPos().immutable() : item != null ? item.getUUID() : first.intent();
         Key key = new Key(aimed == null && item == null ? player.getUUID() : null, targetKey);
-        var level = player.level();
+        ServerLevel level = player.level();
         Map<Key, Work> active = WORK.computeIfAbsent(level, ignored -> new HashMap<>());
         if (active.containsKey(key)) {
             reply(player, "psychic.team.already_assigned");
@@ -242,20 +251,21 @@ public final class SpiritTeam {
             }
 
             UUID selected = LivingSpiritData.existing(this.player).flatMap(LivingSpiritData::selection).orElse(null);
-            var candidates = new ArrayList<Candidate>();
+            ArrayList<Candidate> candidates = new ArrayList<>();
             Component blocked = Component.translatable("psychic.team.no_candidate");
             for (Option option : this.options) {
                 Carried target = option.target();
                 UUID spirit = target.identity().filter(identity -> SpiritService.available(this.player, target, identity))
-                        .map(identity -> identity.id()).orElse(null);
+                        .map(SpiritIdentity::id).orElse(null);
                 if (spirit == null || spirit.equals(this.previous)) continue;
-                var behavior = option.behavior();
+                SpiritBehavior behavior = option.behavior();
                 if (!SpiritTasks.unlocked(this.level, target, behavior)) {
                     blocked = Component.translatable("psychic.growth.locked", behavior.policy().minimumLevel());
                     continue;
                 }
-                if (!behavior.action().supportsActor(this.player) || !SpiritTasks.requirements(this.level, target, behavior)) continue;
-                var entity = SpiritCompanions.entity(this.player, target).orElse(null);
+                if (!behavior.action().supportsActor(this.player) || !SpiritTasks.requirements(this.level, target, behavior))
+                    continue;
+                SpiritEntity entity = SpiritCompanions.entity(this.player, target).orElse(null);
                 if (entity != null && entity.hasTasks()) {
                     blocked = Component.translatable("psychic.team.busy");
                     continue;
@@ -268,14 +278,14 @@ public final class SpiritTeam {
                     blocked = Component.translatable("psychic.growth.cooldown");
                     continue;
                 }
-                var cost = SpiritModules.taskMana(this.level, target, option.call().id());
+                TaskMana cost = SpiritModules.taskMana(this.level, target, option.call().id());
                 int mana = SpiritProgression.availableMana(this.level, target);
                 int reserve = Math.max(cost.minimumUnits(), cost.manaPerTick());
                 if (mana < reserve) {
                     blocked = Component.translatable("psychic.growth.no_mana");
                     continue;
                 }
-                var start = entity == null ? this.player.position() : entity.position();
+                Vec3 start = entity == null ? this.player.position() : entity.position();
                 double effort = this.item == null ? 0 : start.distanceTo(this.item.position());
                 if (this.aimed != null && this.block != null) {
                     if (!target.stack().isCorrectToolForDrops(this.block)
@@ -302,7 +312,7 @@ public final class SpiritTeam {
             this.failedEarly = false;
             for (Candidate candidate : candidates) {
                 Option option = candidate.option();
-                var result = SpiritService.executeTeam(this.player, option.target(), option.call(), this);
+                Result<Component> result = SpiritService.executeTeam(this.player, option.target(), option.call(), this);
                 if (this.submitted || result.getFailure().isEmpty()) {
                     this.previous = candidate.spirit();
                     if (this.retried && result.getFailure().isEmpty())

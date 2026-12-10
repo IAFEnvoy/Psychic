@@ -20,7 +20,7 @@ public final class Psychic {
         ConfigManager.getInstance().registerServerConfigHandler(PsychicServerConfig.INSTANCE, PermissionChecker.IS_OPERATOR);
 
         PsychicAbilityTypes.REGISTRY.register(bus);
-        PsychicActionTypes.REGISTRY.register(bus);
+        PsychicSpiritActionTypes.REGISTRY.register(bus);
         PsychicAnnotationProcessors.REGISTRY.register(bus);
         PsychicAttachments.REGISTRY.register(bus);
         PsychicBlockActions.REGISTRY.register(bus);
@@ -34,6 +34,7 @@ public final class Psychic {
         PsychicMenus.REGISTRY.register(bus);
         PsychicStorageTypes.REGISTRY.register(bus);
         PsychicTriggers.REGISTRY.register(bus);
+
         SpiritWheel.register();
     }
 

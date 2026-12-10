@@ -19,7 +19,7 @@ public abstract class CarrierDurabilityMixin {
     private void psychic$fracture(ItemStack stack, int count, Operation<Void> original, int damage,
                                   LivingEntity user, Consumer<Item> onBreak) {
         if (user instanceof ServerPlayer player) {
-            var fracture = CarrierRecovery.capture(player, stack);
+            CarrierRecovery.Fracture fracture = CarrierRecovery.capture(player, stack);
             original.call(stack, count);
             if (fracture != null) CarrierRecovery.fractured(player, stack, fracture);
         } else original.call(stack, count);

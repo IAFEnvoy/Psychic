@@ -59,8 +59,7 @@ public final class SpiritGrowthHud {
     public static void tooltip(ItemTooltipEvent event) {
         ItemStack stack = event.getItemStack();
         SpiritTarget.Carried target = new SpiritTarget.Carried(stack);
-        SpiritIdentity spirit = target.data().get(SpiritStorages.IDENTITY, SpiritStorages.Identity.class)
-                .map(SpiritStorages.Identity::value).orElse(null);
+        SpiritIdentity spirit = target.data().get(SpiritStorages.IDENTITY, SpiritStorages.Identity.class).map(SpiritStorages.Identity::value).orElse(null);
         if (spirit == null) return;
 
         Component label = spirit.names().primary()

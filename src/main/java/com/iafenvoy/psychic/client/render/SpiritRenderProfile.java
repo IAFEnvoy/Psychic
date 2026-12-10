@@ -14,14 +14,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Optional;
 
 public record SpiritRenderProfile(Optional<Identifier> model, Transform back, Optional<Transform> backOpposite,
-                                  Transform hover, Transform free,
-                                  Optional<Transform> work, boolean alignAttack) {
-    public static final SpiritRenderProfile DEFAULT = new SpiritRenderProfile(Optional.empty(),
-            new Transform(new Vec3(0, 0.34, 0.2), new Vec3(0, 180, 38), Vec3.ZERO, 0.75),
-            Optional.empty(),
-            new Transform(Vec3.ZERO, new Vec3(0, 180, 40), Vec3.ZERO, 0.75),
-            new Transform(Vec3.ZERO, new Vec3(0, 180, 40), Vec3.ZERO, 0.75), Optional.empty(), false);
-
+                                  Transform hover, Transform free, Optional<Transform> work, boolean alignAttack) {
+    public static final SpiritRenderProfile DEFAULT = new SpiritRenderProfile(Optional.empty(), Transform.BACK_DEFAULT, Optional.empty(), Transform.FREE_DEFAULT, Transform.FREE_DEFAULT, Optional.empty(), false);
     public static final Codec<SpiritRenderProfile> CODEC = RecordCodecBuilder.create(i -> i.group(
             Identifier.CODEC.optionalFieldOf("item_model").forGetter(SpiritRenderProfile::model),
             Transform.CODEC.optionalFieldOf("back", DEFAULT.back()).forGetter(SpiritRenderProfile::back),
@@ -47,6 +41,8 @@ public record SpiritRenderProfile(Optional<Identifier> model, Transform back, Op
     }
 
     public record Transform(Vec3 offset, Vec3 rotation, Vec3 pivot, double scale) {
+        public static final Transform BACK_DEFAULT = new Transform(new Vec3(0, 0.34, 0.2), new Vec3(0, 180, 38), Vec3.ZERO, 0.75);
+        public static final Transform FREE_DEFAULT = new Transform(Vec3.ZERO, new Vec3(0, 180, 40), Vec3.ZERO, 0.75);
         public static final Codec<Transform> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Vec3.CODEC.optionalFieldOf("offset", Vec3.ZERO).forGetter(Transform::offset),
                 Vec3.CODEC.optionalFieldOf("rotation", Vec3.ZERO).forGetter(Transform::rotation),

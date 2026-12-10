@@ -1,5 +1,9 @@
 package com.iafenvoy.psychic.runtime;
 
+import com.google.common.collect.LinkedHashMultimap;
+import com.google.common.collect.ListMultimap;
+import com.google.common.collect.MultimapBuilder;
+import com.google.common.collect.SetMultimap;
 import com.google.gson.*;
 import com.iafenvoy.assistant.AssistantException;
 import com.iafenvoy.assistant.credential.Credential;
@@ -170,7 +174,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
         Map<Identifier, Holder.Reference<SpiritBehavior>> tasks = new LinkedHashMap<>();
         List<BoundTarget> targets = new ArrayList<>();
         for (SpiritTarget.Carried target : SpiritService.carried(player)) {
-            var available = SpiritService.callableTasks(player, target).stream()
+            List<Holder.Reference<SpiritBehavior>> available = SpiritService.callableTasks(player, target).stream()
                     .filter(entry -> entry.value().kind() == TaskPolicy.Kind.ACTIVE
                             && SpiritTasks.unlocked(player.level(), target, entry.value())
                             && SpiritTasks.requirements(player.level(), target, entry.value())).toList();
@@ -203,13 +207,14 @@ public final class SpiritTaskRouter implements AutoCloseable {
                         player.sendSystemMessage(Component.translatable("psychic.reply.ai_unavailable"));
                         return;
                     }
-                    if (route.task().filter(task -> dispatchTeam(player, targets, words, task, aim)).isPresent()) return;
-                    Map<TaskCall, Set<BoundTarget>> guesses = new LinkedHashMap<>();
+                    if (route.task().filter(task -> dispatchTeam(player, targets, words, task, aim)).isPresent())
+                        return;
+                    SetMultimap<TaskCall, BoundTarget> guesses = LinkedHashMultimap.create();
                     for (TaskCall guess : route.guesses()) {
                         for (BoundTarget bound : targets) {
                             if (!bound.available(player)) continue;
                             resolveChoice(player, bound.target(), words, guess)
-                                    .ifPresent(call -> guesses.computeIfAbsent(call, ignored -> new LinkedHashSet<>()).add(bound));
+                                    .ifPresent(call -> guesses.put(call, bound));
                         }
                     }
                     if (guesses.isEmpty()) player.sendSystemMessage(Component.translatable("psychic.reply.unknown"));
@@ -222,7 +227,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
         List<SpiritTeam.Option> options = new ArrayList<>();
         for (BoundTarget bound : targets) {
             if (!bound.available(player) || !(bound.target() instanceof SpiritTarget.Carried carried)) continue;
-            var tasks = SpiritService.callableTasks(player, carried).stream()
+            List<Holder.Reference<SpiritBehavior>> tasks = SpiritService.callableTasks(player, carried).stream()
                     .filter(entry -> entry.value().kind() == TaskPolicy.Kind.ACTIVE).toList();
             resolve(tasks, words, task).flatMap(call -> SpiritTeam.option(carried, tasks, call)).ifPresent(options::add);
         }
@@ -258,7 +263,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
             return;
         }
         Map<Map<Identifier, List<String>>, DirectiveGrammar.Parse> parses = new HashMap<>();
-        Map<List<Tool>, List<BoundTarget>> unresolved = new LinkedHashMap<>();
+        ListMultimap<List<Tool>, BoundTarget> unresolved = MultimapBuilder.linkedHashKeys().arrayListValues().build();
         for (SpiritTarget target : targets) {
             List<Holder.Reference<SpiritBehavior>> tasks = SpiritService.callableTasks(player, target);
             Map<Identifier, List<String>> concepts = SpiritDirectiveRouting.triggerConcepts(player, target, tasks);
@@ -292,7 +297,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
                 SpiritService.reply(player, target, SpiritReplies.error("psychic.reply.unknown"));
                 continue;
             }
-            unresolved.computeIfAbsent(tools, ignored -> new ArrayList<>()).add(new BoundTarget(target, state.get().id()));
+            unresolved.put(tools, new BoundTarget(target, state.get().id()));
         }
         if (router != null && !unresolved.isEmpty())
             router.submit(player, modelInput(text, annotations), words, unresolved);
@@ -411,7 +416,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
         return mention;
     }
 
-    private void submit(ServerPlayer player, String text, MaterialWords words, Map<List<Tool>, List<BoundTarget>> requests) {
+    private void submit(ServerPlayer player, String text, MaterialWords words, ListMultimap<List<Tool>, BoundTarget> requests) {
         UUID playerId = player.getUUID();
         PendingRoute request = new PendingRoute();
         if (this.pending.putIfAbsent(playerId, request) != null) {
@@ -422,20 +427,24 @@ public final class SpiritTaskRouter implements AutoCloseable {
         ServerLevel level = player.level();
         long deadline = System.nanoTime() + ROUTE_TIMEOUT.toNanos();
         Semaphore lookups = new Semaphore(MAX_LOOKUPS);
-        int[] remaining = {requests.size()};
-        Map<TaskCall, Set<BoundTarget>> guesses = new LinkedHashMap<>();
-        requests.forEach((tools, targets) -> this.workers.submit(() -> this.complete(playerId, text, tools, lookups, deadline,
-                        (lookup, arguments) -> this.lookup(player, level, request, targets, words, lookup, arguments, deadline)))
-                .whenComplete((result, error) -> level.getServer().execute(() -> {
-                    if (this.pending.get(playerId) != request) return;
-                    boolean finished = --remaining[0] == 0;
-                    if (finished) this.pending.remove(playerId);
-                    if (player.level() != level || level.getServer().getPlayerList().getPlayer(playerId) != player || !player.isAlive())
-                        return;
-                    for (BoundTarget bound : targets)
-                        this.dispatch(player, bound, words, result, error, guesses, request.showChoices);
-                    if (finished && request.showChoices && !guesses.isEmpty()) this.showChoices(player, guesses);
-                })));
+        List<List<Tool>> toolGroups = List.copyOf(requests.keySet());
+        int[] remaining = {toolGroups.size()};
+        SetMultimap<TaskCall, BoundTarget> guesses = LinkedHashMultimap.create();
+        for (List<Tool> tools : toolGroups) {
+            List<BoundTarget> targets = List.copyOf(requests.get(tools));
+            this.workers.submit(() -> this.complete(playerId, text, tools, lookups, deadline,
+                            (lookup, arguments) -> this.lookup(player, level, request, targets, words, lookup, arguments, deadline)))
+                    .whenComplete((result, error) -> level.getServer().execute(() -> {
+                        if (this.pending.get(playerId) != request) return;
+                        boolean finished = --remaining[0] == 0;
+                        if (finished) this.pending.remove(playerId);
+                        if (player.level() != level || level.getServer().getPlayerList().getPlayer(playerId) != player || !player.isAlive())
+                            return;
+                        for (BoundTarget bound : targets)
+                            this.dispatch(player, bound, words, result, error, guesses, request.showChoices);
+                        if (finished && request.showChoices && !guesses.isEmpty()) this.showChoices(player, guesses);
+                    }));
+        }
     }
 
     private RouteResult complete(UUID player, String text, List<Tool> tools, Semaphore lookups, long deadline,
@@ -546,7 +555,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
     }
 
     private void dispatch(ServerPlayer player, BoundTarget bound, MaterialWords words, @Nullable RouteResult route,
-                          @Nullable Throwable error, Map<TaskCall, Set<BoundTarget>> guesses, boolean showChoices) {
+                          @Nullable Throwable error, SetMultimap<TaskCall, BoundTarget> guesses, boolean showChoices) {
         SpiritTarget target = bound.target();
         if (!bound.available(player)) return;
         if (error != null || route == null) {
@@ -559,7 +568,7 @@ public final class SpiritTaskRouter implements AutoCloseable {
             List<TaskCall> choices = route.guesses().stream().flatMap(task -> resolveChoice(player, target, words, task).stream())
                     .distinct().toList();
             if (!choices.isEmpty()) {
-                choices.forEach(task -> guesses.computeIfAbsent(task, ignored -> new LinkedHashSet<>()).add(bound));
+                choices.forEach(task -> guesses.put(task, bound));
                 return;
             }
         }
@@ -575,12 +584,12 @@ public final class SpiritTaskRouter implements AutoCloseable {
         return resolve(available, words, task);
     }
 
-    private void showChoices(ServerPlayer player, Map<TaskCall, Set<BoundTarget>> guesses) {
+    private void showChoices(ServerPlayer player, SetMultimap<TaskCall, BoundTarget> guesses) {
         this.showChoices(player, guesses, null);
     }
 
-    private void showChoices(ServerPlayer player, Map<TaskCall, Set<BoundTarget>> guesses, SpiritTeam.@Nullable Aim aim) {
-        List<Choice> options = guesses.entrySet().stream()
+    private void showChoices(ServerPlayer player, SetMultimap<TaskCall, BoundTarget> guesses, SpiritTeam.@Nullable Aim aim) {
+        List<Choice> options = guesses.asMap().entrySet().stream()
                 .map(entry -> new Choice(entry.getKey(), entry.getValue().stream().filter(bound -> bound.available(player)).toList()))
                 .filter(choice -> !choice.targets().isEmpty()).limit(MAX_CHOICES).toList();
         if (options.isEmpty()) return;

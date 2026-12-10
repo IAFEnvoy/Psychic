@@ -9,6 +9,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,7 +23,7 @@ public record SpiritWheelS2CPayload(List<Entry> entries) implements CustomPacket
                     .map(SpiritWheelS2CPayload::new, SpiritWheelS2CPayload::entries);
 
     @Override
-    public Type<SpiritWheelS2CPayload> type() {
+    public @NonNull Type<SpiritWheelS2CPayload> type() {
         return TYPE;
     }
 

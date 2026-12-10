@@ -1,6 +1,9 @@
 {
   "values": [
     "psychic:first_delivery",
-    "psychic:level_three"
+    "psychic:delivery_thirty_two",
+    "psychic:level_three",
+    "psychic:level_five",
+    "psychic:level_ten"
   ]
 }

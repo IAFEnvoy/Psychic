@@ -1,0 +1,14 @@
+{
+  "title": "achievement.psychic.assist_twenty.title",
+  "description": "achievement.psychic.assist_twenty.description",
+  "criterion": {
+    "type": "psychic:task_result",
+    "behavior": "psychic:assist",
+    "result": "psychic:hit",
+    "count": 20
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.assist_twenty.message"
+  }
+}

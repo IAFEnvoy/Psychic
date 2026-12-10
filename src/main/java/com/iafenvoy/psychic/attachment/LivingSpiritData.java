@@ -3,24 +3,20 @@ package com.iafenvoy.psychic.attachment;
 import com.iafenvoy.psychic.data.SpiritFlight;
 import com.iafenvoy.psychic.registry.PsychicAttachments;
 import com.mojang.serialization.MapCodec;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public final class LivingSpiritData {
     public static final MapCodec<LivingSpiritData> CODEC = SpiritFlight.FLIGHTS_CODEC.xmap(LivingSpiritData::new, LivingSpiritData::flights);
     private final List<SpiritFlight> flights;
-    private @Nullable UUID selection;
     private final List<TaskCooldown> cooldowns = new ArrayList<>();
+    private @Nullable UUID selection;
 
-    private final Map<InstantTask, Long> instantCooldowns = new HashMap<>();
+    private final Object2LongOpenHashMap<InstantTask> instantCooldowns = new Object2LongOpenHashMap<>();
 
     public LivingSpiritData() {
         this(new ArrayList<>());
@@ -56,7 +52,7 @@ public final class LivingSpiritData {
 
     public void expireCooldowns(long now) {
         this.cooldowns.removeIf(cooldown -> cooldown.deadline() <= now);
-        this.instantCooldowns.values().removeIf(deadline -> deadline <= now);
+        this.instantCooldowns.values().removeIf((long deadline) -> deadline <= now);
     }
 
     public boolean isCoolingDown(Identifier task) {
@@ -69,11 +65,11 @@ public final class LivingSpiritData {
 
     public boolean isCoolingDown(Identifier task, @Nullable UUID threat) {
         return this.cooldowns.stream().anyMatch(cooldown -> cooldown.task().equals(task)
-                && java.util.Objects.equals(cooldown.threat(), threat));
+                && Objects.equals(cooldown.threat(), threat));
     }
 
     public void startCooldown(Identifier task, @Nullable UUID threat, long deadline) {
-        this.cooldowns.removeIf(cooldown -> cooldown.task().equals(task) && java.util.Objects.equals(cooldown.threat(), threat));
+        this.cooldowns.removeIf(cooldown -> cooldown.task().equals(task) && Objects.equals(cooldown.threat(), threat));
         this.cooldowns.add(new TaskCooldown(task, threat, deadline));
     }
 

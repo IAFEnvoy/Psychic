@@ -1,0 +1,14 @@
+{
+  "title": "achievement.psychic.delivery_thirty_two.title",
+  "description": "achievement.psychic.delivery_thirty_two.description",
+  "criterion": {
+    "type": "psychic:task_result",
+    "behavior": "psychic:fetch",
+    "result": "psychic:delivered",
+    "count": 32
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.delivery_thirty_two.message"
+  }
+}

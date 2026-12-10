@@ -1,14 +1,15 @@
 package com.iafenvoy.psychic.menu;
 
 import com.iafenvoy.psychic.attachment.CarrierRecoveryData;
+import com.iafenvoy.psychic.data.RecoveryToken;
 import com.iafenvoy.psychic.network.payload.CarrierTransferPreview;
 import com.iafenvoy.psychic.registry.PsychicDataComponents;
 import com.iafenvoy.psychic.registry.PsychicItems;
 import com.iafenvoy.psychic.registry.PsychicMenus;
 import com.iafenvoy.psychic.runtime.CarrierTransfer;
-import com.iafenvoy.psychic.runtime.SpiritService;
 import com.iafenvoy.psychic.runtime.CarrierTransfer.Check;
 import com.iafenvoy.psychic.runtime.CarrierTransfer.Prepared;
+import com.iafenvoy.psychic.runtime.SpiritService;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
@@ -20,6 +21,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -40,10 +42,16 @@ public final class CarrierTransferMenu extends AbstractContainerMenu {
         this.preview = new CarrierTransferPreview(containerId, 0, false, CarrierTransfer.message("missing_source"), List.of());
 
         this.addSlot(new Slot(this.inputs, SOURCE, 34, 37) {
-            @Override public int getMaxStackSize() { return 1; }
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
         });
         this.addSlot(new Slot(this.inputs, TARGET, 88, 37) {
-            @Override public int getMaxStackSize() { return 1; }
+            @Override
+            public int getMaxStackSize() {
+                return 1;
+            }
         });
         this.addSlot(new Slot(this.inputs, MEDIUM, 142, 37));
         this.addStandardInventorySlots(inventory, 16, 143);
@@ -73,7 +81,7 @@ public final class CarrierTransferMenu extends AbstractContainerMenu {
 
     public List<ItemStack> copyUnreturnedInputs() {
         return Stream.of(this.inputs.getItem(SOURCE), this.inputs.getItem(TARGET),
-                this.inputs.getItem(MEDIUM), this.getCarried()).filter(stack -> !stack.isEmpty())
+                        this.inputs.getItem(MEDIUM), this.getCarried()).filter(stack -> !stack.isEmpty())
                 .map(ItemStack::copy).toList();
     }
 
@@ -83,7 +91,7 @@ public final class CarrierTransferMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public boolean stillValid(Player player) {
+    public boolean stillValid(@NonNull Player player) {
         return player == this.owner && player.isAlive() && !player.isRemoved() && !player.isSpectator();
     }
 
@@ -100,7 +108,8 @@ public final class CarrierTransferMenu extends AbstractContainerMenu {
         Check next = CarrierTransfer.check(player, source, target, medium);
         boolean sameInputs = this.inputsMatchPreview();
         if (sameInputs && this.checked != null && this.checked.message().equals(next.message())
-                && this.checked.roles().equals(next.roles()) && samePlan(this.checked.prepared(), next.prepared())) return;
+                && this.checked.roles().equals(next.roles()) && samePlan(this.checked.prepared(), next.prepared()))
+            return;
         this.previewInputs = List.of(source.copy(), target.copy(), medium.copy());
         this.checked = next;
         this.preview = new CarrierTransferPreview(this.containerId, this.preview.revision() + 1,
@@ -119,11 +128,12 @@ public final class CarrierTransferMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public boolean clickMenuButton(Player owner, int revision) {
+    public boolean clickMenuButton(@NonNull Player owner, int revision) {
         if (!(owner instanceof ServerPlayer player) || player.containerMenu != this || !this.stillValid(player)
                 || this.confirming || !this.getCarried().isEmpty()) return false;
         this.refresh(player);
-        if (revision != this.preview.revision() || this.checked == null || this.checked.prepared() == null) return false;
+        if (revision != this.preview.revision() || this.checked == null || this.checked.prepared() == null)
+            return false;
         this.confirming = true;
         try {
             return this.confirm(player, this.checked.prepared());
@@ -137,7 +147,7 @@ public final class CarrierTransferMenu extends AbstractContainerMenu {
         ItemStack target = this.inputs.getItem(TARGET);
         ItemStack medium = this.inputs.getItem(MEDIUM);
         // Extensions receive a fresh staged replacement. A veto cannot alter this revision's preview.
-        var prepared = CarrierTransfer.check(player, source, target, medium).prepared();
+        Prepared prepared = CarrierTransfer.check(player, source, target, medium).prepared();
         if (prepared == null || !reviewed.samePlan(prepared)) return false;
         Component denial = CarrierTransfer.approve(player, source, target, prepared);
         if (denial != null) {
@@ -147,7 +157,7 @@ public final class CarrierTransferMenu extends AbstractContainerMenu {
         if (player.containerMenu != this || !this.getCarried().isEmpty() || !this.inputsMatchPreview()
                 || !samePlan(reviewed, CarrierTransfer.check(player, source, target, medium).prepared())) return false;
 
-        var proof = prepared.recovery();
+        RecoveryToken proof = prepared.recovery();
         if (proof != null) {
             int slot = player.getInventory().getFreeSlot();
             if (slot < 0) return false;
@@ -170,7 +180,7 @@ public final class CarrierTransferMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public ItemStack quickMoveStack(Player player, int index) {
+    public @NonNull ItemStack quickMoveStack(@NonNull Player player, int index) {
         Slot slot = this.slots.get(index);
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
@@ -189,7 +199,7 @@ public final class CarrierTransferMenu extends AbstractContainerMenu {
     }
 
     @Override
-    public void removed(Player player) {
+    public void removed(@NonNull Player player) {
         super.removed(player);
         if (player instanceof ServerPlayer) this.clearContainer(player, this.inputs);
     }

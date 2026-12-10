@@ -3,10 +3,10 @@ package com.iafenvoy.psychic.compat;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.data.action.ScriptCallbacks;
+import com.iafenvoy.psychic.data.spirit.ScriptCallbacks;
 import com.iafenvoy.psychic.entity.SpiritEntity;
-import com.iafenvoy.psychic.runtime.SpiritProgression;
 import com.iafenvoy.psychic.runtime.SpiritAchievements;
+import com.iafenvoy.psychic.runtime.SpiritProgression;
 import com.iafenvoy.psychic.runtime.SpiritService;
 import com.iafenvoy.saturn.runtime.resulting.Result;
 import dev.latvian.mods.kubejs.event.*;
@@ -20,24 +20,19 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public final class PsychicKubeJSPlugin implements KubeJSPlugin {
     private static final EventGroup GROUP = EventGroup.of("PsychicEvents");
-    private static final TargetedEventHandler<Identifier> ACTION = GROUP.server("action", () -> SpiritEvent.class)
-            .requiredTarget(EventTargetType.ID).hasResult();
-    private static final TargetedEventHandler<Identifier> TASK = GROUP.server("task", () -> SpiritEvent.class)
-            .requiredTarget(EventTargetType.ID).hasResult();
-    private static final TargetedEventHandler<Identifier> SLOT = GROUP.server("routingSlot", () -> RoutingSlotEvent.class)
-            .requiredTarget(EventTargetType.ID);
+    private static final TargetedEventHandler<Identifier> ACTION = GROUP.server("action", () -> SpiritEvent.class).requiredTarget(EventTargetType.ID).hasResult();
+    private static final TargetedEventHandler<Identifier> TASK = GROUP.server("task", () -> SpiritEvent.class).requiredTarget(EventTargetType.ID).hasResult();
+    private static final TargetedEventHandler<Identifier> SLOT = GROUP.server("routingSlot", () -> RoutingSlotEvent.class).requiredTarget(EventTargetType.ID);
 
     @Override
     public void init() {
-        ScriptCallbacks.install(PsychicKubeJSPlugin::action,
-                TASK::hasListeners,
-                PsychicKubeJSPlugin::task);
+        ScriptCallbacks.install(PsychicKubeJSPlugin::action, TASK::hasListeners, PsychicKubeJSPlugin::task);
         ScriptCallbacks.installSlots(PsychicKubeJSPlugin::slot);
     }
 
@@ -147,8 +142,8 @@ public final class PsychicKubeJSPlugin implements KubeJSPlugin {
         }
 
         public void reportAchievementResult(Identifier result, int count) {
-            if (count > 0) this.achievementResults.merge(result, count,
-                    (left, right) -> (int) Math.min(Integer.MAX_VALUE, (long) left + right));
+            if (count > 0)
+                this.achievementResults.merge(result, count, (left, right) -> (int) Math.min(Integer.MAX_VALUE, (long) left + right));
         }
 
         private void commitResults() {

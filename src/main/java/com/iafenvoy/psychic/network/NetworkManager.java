@@ -1,10 +1,6 @@
 package com.iafenvoy.psychic.network;
 
-import com.iafenvoy.psychic.network.payload.CarrierTransferPreview;
-import com.iafenvoy.psychic.network.payload.SpiritCallC2SPayload;
-import com.iafenvoy.psychic.network.payload.SpiritGrowthS2CPayload;
-import com.iafenvoy.psychic.network.payload.SpiritWheelS2CPayload;
-import com.iafenvoy.psychic.network.payload.StructureReferencesS2CPayload;
+import com.iafenvoy.psychic.network.payload.*;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;

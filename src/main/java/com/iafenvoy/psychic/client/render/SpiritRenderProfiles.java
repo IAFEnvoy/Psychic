@@ -9,7 +9,7 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.Map;
 
-final class SpiritRenderProfiles extends SimpleJsonResourceReloadListener<SpiritRenderProfile> {
+public final class SpiritRenderProfiles extends SimpleJsonResourceReloadListener<SpiritRenderProfile> {
     static final SpiritRenderProfiles INSTANCE = new SpiritRenderProfiles();
     private Map<Identifier, SpiritRenderProfile> profiles = Map.of();
 
@@ -22,7 +22,7 @@ final class SpiritRenderProfiles extends SimpleJsonResourceReloadListener<Spirit
         this.profiles = Map.copyOf(prepared);
     }
 
-    SpiritRenderProfile get(Identifier id) {
+    public SpiritRenderProfile get(Identifier id) {
         return this.profiles.getOrDefault(id, SpiritRenderProfile.DEFAULT);
     }
 }

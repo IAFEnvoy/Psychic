@@ -1,6 +1,9 @@
 {
   "values": [
     "#psychic:carried",
-    "psychic:first_mine"
+    "#psychic:carrier",
+    "psychic:first_mine",
+    "psychic:first_vein",
+    "psychic:mine_sixty_four"
   ]
 }

@@ -1,0 +1,12 @@
+{
+  "title": "achievement.psychic.level_five.title",
+  "description": "achievement.psychic.level_five.description",
+  "criterion": {
+    "type": "psychic:level",
+    "level": 5
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.level_five.message"
+  }
+}

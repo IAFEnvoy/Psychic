@@ -1,7 +1,11 @@
 {
   "values": [
-    "psychic:first_guard",
     "#psychic:carried",
-    "psychic:first_assist"
+    "#psychic:carrier",
+    "psychic:first_assist",
+    "psychic:assist_twenty",
+    "psychic:first_defend",
+    "psychic:first_guard",
+    "psychic:guard_three"
   ]
 }

@@ -10,7 +10,8 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.List;
 
-public record StructureReferencesS2CPayload(List<Identifier> structures, List<Identifier> structureTags) implements CustomPacketPayload {
+public record StructureReferencesS2CPayload(List<Identifier> structures,
+                                            List<Identifier> structureTags) implements CustomPacketPayload {
     public static final Type<StructureReferencesS2CPayload> TYPE = new Type<>(Psychic.id("structure_references"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StructureReferencesS2CPayload> STREAM_CODEC = StreamCodec.composite(
             Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()), StructureReferencesS2CPayload::structures,

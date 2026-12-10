@@ -9,8 +9,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import java.util.Optional;
 
-public record GuardAbility(int minimumLevel, double mana, int durability, Optional<Integer> survivingDurability, int cooldownTicks, int priority,
-                           boolean allowPvp, boolean allowBreak, DamageCondition damageCondition) implements AbilityType {
+public record GuardAbility(int minimumLevel, double mana, int durability, Optional<Integer> survivingDurability,
+                           int cooldownTicks, int priority, boolean allowPvp, boolean allowBreak,
+                           DamageCondition damageCondition) implements AbilityType {
     public static final MapCodec<GuardAbility> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Codec.intRange(1, 100).optionalFieldOf("minimum_level", 5).forGetter(GuardAbility::minimumLevel),
             Codec.doubleRange(0, 100000).optionalFieldOf("mana", 40.0).forGetter(GuardAbility::mana),

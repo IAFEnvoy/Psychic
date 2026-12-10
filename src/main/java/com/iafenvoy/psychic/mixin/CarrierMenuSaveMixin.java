@@ -16,9 +16,12 @@ import java.util.List;
 
 @Mixin(ServerPlayer.class)
 public abstract class CarrierMenuSaveMixin {
-    @Unique private static final String psychic$INPUTS = "psychic:carrier_menu_inputs";
-    @Unique private static final Codec<List<ItemStack>> psychic$INPUTS_CODEC = ItemStack.CODEC.listOf(0, 4);
-    @Unique private List<ItemStack> psychic$unreturned = List.of();
+    @Unique
+    private static final String psychic$INPUTS = "psychic:carrier_menu_inputs";
+    @Unique
+    private static final Codec<List<ItemStack>> psychic$INPUTS_CODEC = ItemStack.CODEC.listOf(0, 4);
+    @Unique
+    private List<ItemStack> psychic$unreturned = List.of();
 
     @Inject(method = "addAdditionalSaveData", at = @At("RETURN"))
     private void psychic$saveInputs(ValueOutput output, CallbackInfo callback) {

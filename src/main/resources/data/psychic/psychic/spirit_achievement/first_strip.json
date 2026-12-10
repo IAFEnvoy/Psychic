@@ -1,0 +1,13 @@
+{
+  "title": "achievement.psychic.first_strip.title",
+  "description": "achievement.psychic.first_strip.description",
+  "criterion": {
+    "type": "psychic:task_result",
+    "behavior": "psychic:strip_log",
+    "result": "psychic:tool_used"
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.first_strip.message"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "title": "achievement.psychic.guard_three.title",
+  "description": "achievement.psychic.guard_three.description",
+  "criterion": {
+    "type": "psychic:event",
+    "event": "psychic:guard",
+    "count": 3
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.guard_three.message"
+  }
+}

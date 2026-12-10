@@ -4,6 +4,7 @@ import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.data.SpiritAchievement;
+import com.iafenvoy.psychic.data.SpiritBehavior;
 import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.action.SpiritMessageAction;
 import com.iafenvoy.psychic.data.storage.SpiritStorages;
@@ -12,23 +13,27 @@ import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import com.iafenvoy.saturn.data.context.action.BiEntityActionContext;
 import com.iafenvoy.saturn.data.context.action.EntityActionContext;
 import com.iafenvoy.saturn.util.formula.FormulaContext;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityReference;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.function.BiFunction;
 
 public final class SpiritAchievements {
     public static final Identifier MINED = Psychic.id("mined");
     public static final Identifier DELIVERED = Psychic.id("delivered");
+    public static final Identifier TOOL_USED = Psychic.id("tool_used");
+    public static final Identifier SHEARED = Psychic.id("sheared");
     private static final AchievementProgress EMPTY = new AchievementProgress(0, false);
 
     private SpiritAchievements() {
@@ -39,14 +44,14 @@ public final class SpiritAchievements {
         Registry<SpiritAchievement> achievements = level.registryAccess().lookupOrThrow(PsychicResourceKeys.SPIRIT_ACHIEVEMENT);
         return SpiritService.definition(level, target).stream()
                 .flatMap(entry -> entry.value().achievementTags().stream())
-                .map(achievements::get).flatMap(java.util.Optional::stream)
+                .map(achievements::get).flatMap(Optional::stream)
                 .flatMap(HolderSet.Named::stream).distinct().toList();
     }
 
     public static void validate(ServerLevel level) {
-        var access = level.registryAccess();
-        var achievements = access.lookupOrThrow(PsychicResourceKeys.SPIRIT_ACHIEVEMENT);
-        var behaviors = access.lookupOrThrow(PsychicResourceKeys.BEHAVIOR);
+        RegistryAccess access = level.registryAccess();
+        Registry<SpiritAchievement> achievements = access.lookupOrThrow(PsychicResourceKeys.SPIRIT_ACHIEVEMENT);
+        Registry<SpiritBehavior> behaviors = access.lookupOrThrow(PsychicResourceKeys.BEHAVIOR);
         access.lookupOrThrow(PsychicResourceKeys.SPIRIT).listElements().forEach(definition ->
                 definition.value().achievementTags().forEach(tag -> {
                     if (achievements.get(tag).isEmpty())
@@ -63,7 +68,9 @@ public final class SpiritAchievements {
                 .map(SpiritStorages.Achievements::value).orElse(Map.of());
     }
 
-    /** Report a committed result from a task. Call once per result, including tasks that award no XP. */
+    /**
+     * Report a committed result from a task. Call once per result, including tasks that award no XP.
+     */
     public static void result(SpiritContext context, Identifier result, int count) {
         context.task().ifPresent(task -> result(context.level(), context.target(), task.id(), result, count));
     }
@@ -71,16 +78,20 @@ public final class SpiritAchievements {
     public static void result(ServerLevel level, SpiritTarget target, Identifier behavior, Identifier result, int count) {
         if (count <= 0 || !level.getServer().isSameThread()) return;
         update(level, target, (criterion, current) -> {
-            if (!(criterion instanceof SpiritAchievement.TaskResult task)
-                    || !task.behavior().equals(behavior) || !task.result().equals(result)) return current;
-            return count(current, count, task.count());
+            if (!(criterion instanceof SpiritAchievement.TaskResult(
+                    Identifier behavior1, Identifier result1, int count1
+            ))
+                    || !behavior1.equals(behavior) || !result1.equals(result)) return current;
+            return count(current, count, count1);
         }, 0);
     }
 
     public static void event(ServerLevel level, SpiritTarget target, Identifier event, int count) {
         if (count <= 0 || !level.getServer().isSameThread()) return;
-        update(level, target, (criterion, current) -> criterion instanceof SpiritAchievement.Event goal
-                && goal.event().equals(event) ? count(current, count, goal.count()) : current, 0);
+        update(level, target, (criterion, current) -> criterion instanceof SpiritAchievement.Event(
+                Identifier event1, int count1
+        )
+                && event1.equals(event) ? count(current, count, count1) : current, 0);
     }
 
     private static AchievementProgress count(AchievementProgress current, int amount, int required) {
@@ -90,8 +101,8 @@ public final class SpiritAchievements {
 
     static void levelChanged(ServerLevel level, SpiritTarget target, int before, int after) {
         update(level, target, (criterion, current) -> {
-            if (!(criterion instanceof SpiritAchievement.Level rank) || rank.level() > after) return current;
-            return new AchievementProgress(rank.level(), true);
+            if (!(criterion instanceof SpiritAchievement.Level(int level1)) || level1 > after) return current;
+            return new AchievementProgress(level1, true);
         }, before);
     }
 
@@ -109,13 +120,19 @@ public final class SpiritAchievements {
             };
             int count = achievement.criterion() instanceof SpiritAchievement.Level ? rank : current.count();
             return (Component) Component.translatable(current.completed() ? "psychic.achievement.complete" : "psychic.achievement.progress",
-                    Component.translatable(achievement.title()), Component.translatable(achievement.description()),
-                    Math.min(count, requirement), requirement);
+                            titleWithDescription(achievement).withStyle(current.completed() ? ChatFormatting.GREEN : ChatFormatting.WHITE),
+                            Component.translatable(achievement.description()), Math.min(count, requirement), requirement)
+                    .withStyle(ChatFormatting.GRAY);
         }).toList();
     }
 
+    private static MutableComponent titleWithDescription(SpiritAchievement achievement) {
+        return Component.translatable(achievement.title()).withStyle(style ->
+                style.withHoverEvent(new HoverEvent.ShowText(Component.translatable(achievement.description()))));
+    }
+
     private static void update(ServerLevel level, SpiritTarget target,
-                               java.util.function.BiFunction<SpiritAchievement.Criterion, AchievementProgress, AchievementProgress> advance,
+                               BiFunction<SpiritAchievement.Criterion, AchievementProgress, AchievementProgress> advance,
                                int silentThroughLevel) {
         List<Holder<SpiritAchievement>> entries = definitions(level, target);
         if (entries.isEmpty()) return;
@@ -130,7 +147,9 @@ public final class SpiritAchievements {
             AchievementProgress next = advance.apply(criterion, current);
             if (next.equals(current)) continue;
             changes.put(id, next);
-            if (next.completed() && !(criterion instanceof SpiritAchievement.Level rank && rank.level() <= silentThroughLevel))
+            if (next.completed() && !(criterion instanceof SpiritAchievement.Level(
+                    int level1
+            ) && level1 <= silentThroughLevel))
                 earned.add(entry);
         }
         if (changes.isEmpty()) return;
@@ -147,16 +166,20 @@ public final class SpiritAchievements {
         SpiritAchievement achievement = entry.value();
         FormulaContext formula = FormulaContext.of(owner);
         Component name = SpiritService.name(target);
+        Component title = titleWithDescription(achievement);
         achievement.entityAction().ifPresent(action -> run(entry, () -> {
-            var context = new EntityActionContext(owner, formula);
+            EntityActionContext context = new EntityActionContext(owner, formula);
             context.set(SpiritMessageAction.SPIRIT_NAME, name);
+            context.set(SpiritMessageAction.ACHIEVEMENT_TITLE, title);
             action.execute(context);
         }));
-        if (achievement.biEntityAction().isEmpty() || !(target instanceof SpiritTarget.Carried carried) || owner.level() != level) return;
+        if (achievement.biEntityAction().isEmpty() || !(target instanceof SpiritTarget.Carried carried) || owner.level() != level)
+            return;
         SpiritCompanions.entity(owner, carried).filter(entity -> !entity.isRemoved() && entity.level() == level)
                 .ifPresent(entity -> run(entry, () -> {
-                    var context = new BiEntityActionContext(entity, owner, formula.withCaster(entity).withTarget(owner));
+                    BiEntityActionContext context = new BiEntityActionContext(entity, owner, formula.withCaster(entity).withTarget(owner));
                     context.set(SpiritMessageAction.SPIRIT_NAME, name);
+                    context.set(SpiritMessageAction.ACHIEVEMENT_TITLE, title);
                     achievement.biEntityAction().orElseThrow().execute(context);
                 }));
     }

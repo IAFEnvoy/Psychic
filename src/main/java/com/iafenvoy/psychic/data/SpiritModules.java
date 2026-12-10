@@ -1,5 +1,7 @@
 package com.iafenvoy.psychic.data;
 
+import com.google.common.collect.LinkedHashMultimap;
+import com.google.common.collect.SetMultimap;
 import com.iafenvoy.assistant.routing.DirectiveContract;
 import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritTarget;
@@ -59,24 +61,21 @@ public final class SpiritModules {
     }
 
     private static Stream<Holder<SpiritModule>> expand(Registry<SpiritModule> modules, SpiritModuleBinding binding) {
-        return binding.modules().stream().flatMap(reference -> reference.map(Stream::of,
-                tag -> modules.get(tag).stream().flatMap(HolderSet.Named::stream)));
+        return binding.modules().stream().flatMap(reference -> reference.map(Stream::of, tag -> modules.get(tag).stream().flatMap(HolderSet.Named::stream)));
     }
 
     public static Map<Identifier, List<String>> triggerConcepts(ServerLevel level, SpiritTarget target,
                                                                 List<Holder.Reference<SpiritBehavior>> tasks) {
         Map<Identifier, Identifier> operations = new HashMap<>();
         for (Holder.Reference<SpiritBehavior> task : tasks)
-            task.value().routing().map(DirectiveContract::operation)
-                    .ifPresent(operation -> operations.put(task.key().identifier(), operation));
+            task.value().routing().map(DirectiveContract::operation).ifPresent(operation -> operations.put(task.key().identifier(), operation));
         if (operations.isEmpty()) return Map.of();
 
-        Map<Identifier, Set<String>> concepts = new LinkedHashMap<>();
+        SetMultimap<Identifier, String> concepts = LinkedHashMultimap.create();
         forTarget(level, target).stream().map(Holder::value).forEach(module -> module.tasks().stream().map(operations::get)
                 .filter(Objects::nonNull).distinct().forEach(operation ->
-                        concepts.computeIfAbsent(operation, unused -> new LinkedHashSet<>())
-                                .addAll(module.triggerWords().getOrDefault(operation, List.of()))));
-        return concepts.entrySet().stream().filter(entry -> !entry.getValue().isEmpty())
+                        concepts.putAll(operation, module.triggerWords().getOrDefault(operation, List.of()))));
+        return concepts.asMap().entrySet().stream()
                 .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, entry -> List.copyOf(entry.getValue())));
     }
 

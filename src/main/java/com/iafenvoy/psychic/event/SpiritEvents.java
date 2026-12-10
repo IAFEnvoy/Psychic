@@ -1,10 +1,10 @@
 package com.iafenvoy.psychic.event;
 
 import com.iafenvoy.psychic.api.SpiritTarget;
-import com.iafenvoy.psychic.command.PsychicCommands;
 import com.iafenvoy.psychic.config.PsychicServerConfig;
 import com.iafenvoy.psychic.runtime.*;
 import com.iafenvoy.psychic.runtime.task.SpiritTasks;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
@@ -17,7 +17,6 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -33,19 +32,17 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
 
 @EventBusSubscriber
 public final class SpiritEvents {
     private static final int PLAYER_HIT_WINDOW = 100;
-    private static final Map<ServerPlayer, Map<UUID, Long>> PLAYER_HITS = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Object2LongOpenHashMap<UUID>> PLAYER_HITS = new WeakHashMap<>();
 
     private SpiritEvents() {
-    }
-
-    @SubscribeEvent
-    public static void commands(RegisterCommandsEvent event) {
-        PsychicCommands.register(event.getDispatcher());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -81,15 +78,17 @@ public final class SpiritEvents {
         if (attacker.level() != target.level() || !attacker.canHarmPlayer(target) || !target.canHarmPlayer(attacker))
             return false;
         long now = attacker.level().getGameTime();
-        Map<UUID, Long> hits = PLAYER_HITS.computeIfAbsent(attacker, ignored -> new HashMap<>());
-        hits.values().removeIf(time -> now - time > PLAYER_HIT_WINDOW);
-        Long previous = hits.put(target.getUUID(), now);
-        return previous != null && previous < now;
+        Object2LongOpenHashMap<UUID> hits = PLAYER_HITS.computeIfAbsent(attacker, ignored -> new Object2LongOpenHashMap<>());
+        hits.values().removeIf((long time) -> now - time > PLAYER_HIT_WINDOW);
+        UUID targetId = target.getUUID();
+        boolean previouslyHit = hits.containsKey(targetId);
+        long previous = hits.put(targetId, now);
+        return previouslyHit && previous < now;
     }
 
     private static void clearPlayerHits(ServerPlayer player) {
         PLAYER_HITS.remove(player);
-        PLAYER_HITS.values().forEach(hits -> hits.remove(player.getUUID()));
+        PLAYER_HITS.values().forEach(hits -> hits.removeLong(player.getUUID()));
     }
 
     @SubscribeEvent

@@ -17,8 +17,10 @@ import java.util.Optional;
 
 public record SpiritDefinition(Optional<TagKey<Item>> itemTag, Optional<TagKey<BlockEntityType<?>>> blockEntityTag,
                                int priority, Identifier render, boolean autoAssist, int materialSearchRange,
-                               SpiritNames addressAliases, Identifier growthProfile, List<TagKey<SpiritAchievement>> achievementTags) {
+                               SpiritNames addressAliases, Identifier growthProfile,
+                               List<TagKey<SpiritAchievement>> achievementTags) {
     public static final int MAX_MATERIAL_SEARCH_RANGE = 16;
+    @SuppressWarnings("NullableProblems")
     public static final Codec<SpiritDefinition> CODEC = MiscCodecs.checked(RecordCodecBuilder.create(i -> i.group(
             TagKey.codec(Registries.ITEM).optionalFieldOf("item_tag").forGetter(SpiritDefinition::itemTag),
             TagKey.codec(Registries.BLOCK_ENTITY_TYPE).optionalFieldOf("block_entity_tag").forGetter(SpiritDefinition::blockEntityTag),

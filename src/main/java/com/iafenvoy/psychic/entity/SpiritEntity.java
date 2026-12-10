@@ -143,11 +143,11 @@ public final class SpiritEntity extends PathfinderMob {
         return this.entityData.get(RENDER_POSE) == FLYING;
     }
 
-    private final java.util.List<Goal> passiveGoals = new java.util.ArrayList<>();
+    private final List<Goal> passiveGoals = new ArrayList<>();
     private int passiveRank;
 
     private void refreshPassiveGoals(ServerLevel level) {
-        var target = new SpiritTarget.Carried(this.stack);
+        SpiritTarget.Carried target = new SpiritTarget.Carried(this.stack);
         int rank = SpiritProgression.rank(level, target);
         if (rank == this.passiveRank) return;
         this.passiveRank = rank;

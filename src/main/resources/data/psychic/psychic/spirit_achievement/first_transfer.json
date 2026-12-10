@@ -1,0 +1,12 @@
+{
+  "title": "achievement.psychic.first_transfer.title",
+  "description": "achievement.psychic.first_transfer.description",
+  "criterion": {
+    "type": "psychic:event",
+    "event": "psychic:carrier_transfer"
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.first_transfer.message"
+  }
+}

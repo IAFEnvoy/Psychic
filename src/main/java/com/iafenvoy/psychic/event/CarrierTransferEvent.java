@@ -9,7 +9,9 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
 
-/** Fired before committing a transfer. Integrations can veto it or opt in to moving their own Psychic storage. */
+/**
+ * Fired before committing a transfer. Integrations can veto it or opt in to moving their own Psychic storage.
+ */
 public final class CarrierTransferEvent extends Event implements ICancellableEvent {
     private final ServerPlayer player;
     private final Carried source;

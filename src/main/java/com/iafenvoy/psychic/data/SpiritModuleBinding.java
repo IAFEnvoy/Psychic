@@ -21,6 +21,7 @@ public record SpiritModuleBinding(Optional<Either<Holder<EntityType<?>>, TagKey<
                                   Optional<Either<Holder<BlockEntityType<?>>, TagKey<BlockEntityType<?>>>> blockEntityType,
                                   Optional<TagKey<Item>> itemTag,
                                   List<Either<Holder<SpiritModule>, TagKey<SpiritModule>>> modules) {
+    @SuppressWarnings("NullableProblems")
     public static final Codec<SpiritModuleBinding> CODEC = MiscCodecs.checked(RecordCodecBuilder.create(i -> i.group(
             RegistryCodecs.holderOrTag(Registries.ENTITY_TYPE).optionalFieldOf("entity_type").forGetter(SpiritModuleBinding::entityType),
             RegistryCodecs.holderOrTag(Registries.BLOCK_ENTITY_TYPE).optionalFieldOf("block_entity_type").forGetter(SpiritModuleBinding::blockEntityType),

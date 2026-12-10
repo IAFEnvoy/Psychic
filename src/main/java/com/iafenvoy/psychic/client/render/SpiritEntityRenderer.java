@@ -146,8 +146,7 @@ final class SpiritEntityRenderer extends EntityRenderer<SpiritEntity, SpiritEnti
         final ItemStackRenderState item = new ItemStackRenderState();
         SpiritRenderProfile.Transform transform = SpiritRenderProfile.DEFAULT.hover();
         Vec3 modelCenter = Vec3.ZERO;
-        float centerHeight;
-        float yaw;
+        float centerHeight, yaw;
         final Quaternionf poseRotation = new Quaternionf();
         boolean alignPose;
         @Nullable Matrix4f backPose;

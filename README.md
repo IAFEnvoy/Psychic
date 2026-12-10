@@ -1,61 +1,70 @@
 # Psychic
 
-Psychic turns tools, weapons, and machines into companions. Give them names and put a `!` before your orders in
-Minecraft chat to send them to work or call them back to you.
+Psychic is a Minecraft mod that turns tools, weapons, and machines into companions. Players can name companions and give
+them orders through chat.
 
 ## Features
 
-- **Flying companions.** Awakened tools can hover beside you, fly freely nearby, or ride on your back.
-- **Combat and tool work.** Swords can fight alongside you and bring back drops from mobs they kill. Pickaxes can mine
-  blocks, and tools can fetch materials from nearby containers.
-- **Workshop automation.** Furnaces can collect ingredients and fuel, smelt incoming materials, and return the output
-  to the source container. Containers can hand over supplies, some blocks can report redstone signals, and bells can
-  ring on command.
-- **Mana and progression.** Flight and tasks can spend mana, which recovers over time. Some tasks award experience,
-  and leveling up increases mana capacity and recovery.
-- **Data Driven.** Everything can be configured via datapack, with various [built-in behaviors](https://docs.iafenvoy.com/docs/mod/psychic/behaviors).
+- **Flight and controls.** Carried companions can hover nearby, fly freely, or return to the owner's back. Common
+  commands are available from the companion wheel.
+- **Tool work.** Pickaxes mine blocks, and carried companions can fetch supplies from nearby containers.
+- **Block companions.** Furnaces fetch ingredients and fuel. When set to smelt automatically, they return the output to
+  the source container. Awakened containers can hand over supplies, and bells can ring on command.
+- **Combat.** Spirit swords can attack alongside their owner, intercept a fatal hit when eligible, and carry back drops
+  from mobs they kill.
+- **Progression and achievements.** Some tasks award experience. Higher levels increase mana capacity and recovery and
+  unlock certain tasks. Individual companions track their own achievements.
+- **Transfer and recovery.** A spirit can move to a compatible new tool with its name, experience, and achievements. If
+  an eligible tool breaks, a Spirit Fragment can be used to recover it.
+- **Team coordination (experimental).** A team order can be assigned to one companion. Eligible mining and fetching
+  orders can be reassigned once if the first attempt fails before any work is committed.
 
-## Quick Start
+## Quick start
 
 ### Awaken your first companion
 
-1. Hold a sword in your main hand and run `/psychic awaken`. The command requires cheats in single-player or operator
-   permissions on a server. The player who awakens the sword becomes its owner and can give it orders.
-2. Run `/psychic name Blade` to name your sword. Press **Q** while holding it to make it hover beside you. You can also
-   type `!Blade hover` in chat.
-3. Type `!Blade back` to call it back to your back. Once it has landed, empty your main hand and run `/psychic equip`
-   to pick the sword up again.
+1. Hold a sword in your main hand and run `/psychic awaken`. Awakening requires cheats in single-player or operator
+   permissions on a server. The player who runs the command becomes the companion's owner.
+2. Run `/psychic name Blade` to name it. Press **Q** while holding it or send `!Blade hover` to make it hover nearby.
+3. Press **G** to open its companion wheel. To take the sword back in hand, send `!Blade back`, wait for it to land on
+   your back, then run `/psychic equip` with an empty main hand.
 
-### Give a furnace an order
+Use `/psychic list` to see your companions and `/psychic select <number or name>` to select one. Run
+`/psychic achievements` to view its achievements and hover over a title to see how to earn it.
 
-1. Look at a furnace within reach and run `/psychic awaken block`.
-2. Put at least eight raw iron and some coal in an ordinary barrel next to the furnace.
-3. Look at the furnace again and type `!this smelt 8 minecraft:raw_iron` in chat. It collects the raw iron and fuel, then
-   leaves the ingots in its output slot.
+### Put a furnace to work
 
-To keep smelting future batches, look at the furnace and send `!this watch smelt minecraft:barrel minecraft:raw_iron`.
-It checks nearby barrels for raw iron and puts the ingots back in the source barrel.
+Look at a furnace within reach and run `/psychic awaken block`. Put eight raw iron and some coal in a nearby ordinary
+barrel. Look at the furnace again and send `!this smelt 8 minecraft:raw_iron` to have it gather the materials. Pick up
+the ingots from the output slot.
 
-Use `/psychic list` to see your companions and `/psychic select <number or name>` to switch between them.
+To smelt future batches automatically, look at the furnace and send
+`!this watch smelt minecraft:barrel minecraft:raw_iron`. It checks nearby barrels and returns the ingots to the barrel
+it took the raw iron from.
 
-[Player guide](https://docs.iafenvoy.com/docs/mod/psychic/play)
+## Customize your game with packs
 
-## Developer Guide
+- **Awakening.** Data packs can add compatible tools and blocks as companions. Modpacks can use Saturn to define their
+  own way to awaken companions in survival.
+- **Tasks and controls.** Data packs can assign existing tasks to more companions and change chat phrases, wheel
+  entries, and required levels.
+- **Progression.** Data packs can adjust mana costs, recovery, and experience requirements and add achievements with
+  custom unlock dialogue.
+- **Appearance.** Resource packs can change a companion's item model and its poses while hovering, flying, or riding on
+  its owner's back.
 
-- **Data packs** define which items and block entities can awaken, bind task modules, and configure mana and growth.
-  Modpacks can set up survival awakening rules with Saturn actions and conditions.
-- **Resource packs** configure item models and their poses while hovering, flying, or riding on a player's back.
-- **Java and KubeJS** let you add custom actions, including tasks that run over multiple ticks.
+## Common questions
 
-[Extension guide and examples](https://docs.iafenvoy.com/docs/mod/psychic/extensions)
+- **Why does my companion ignore an order?** Only its owner can give orders. Include its name after `!`, as in
+  `!Blade hover`. For your own awakened block, look at it within reach and use `!this`.
+- **Why did the tool drop when I pressed Q?** Launching on drop is enabled by default and can be turned off by the
+  server. Up to four companions can be deployed at once, counting those already on your back. A tool that cannot take
+  off drops normally.
+- **Why can't the furnace find supplies?** By default it looks in loaded containers within eight blocks. Use an ordinary
+  container for the ingredients and fuel. An awakened container hands out items when its owner asks.
+- **Do I need AI to give orders?** Built-in orders work offline. Free chat and AI interpretation of unfamiliar orders
+  use a model configured by the server.
 
-## Notes & FAQ
+## Related links
 
-- **Why is my companion ignoring me?** Only its owner can give it orders. In chat, use `!` followed by its name and the
-  order. To command an awakened block you own, look at it within reach and use `!this` followed by the order.
-- **Why did my tool drop when I pressed Q?** Launching on drop is enabled by default and can be turned off by the server.
-  Up to four companions can be flying or riding on your back at once. A tool that cannot take off drops normally.
-- **Why can't the furnace find materials or fuel?** Put them in a loaded, ordinary container within eight blocks of the
-  furnace with the default settings. Awakened containers supply items only when ordered to give them out.
-- **Do I need an AI API key?** Built-in orders work offline. Free chat and AI fallback use a server-configured model,
-  which requires an API key by default. [Chat and AI settings](https://docs.iafenvoy.com/docs/mod/psychic/chat)
+[Documentation](https://docs.iafenvoy.com/docs/mod/psychic) · [Player guide](https://docs.iafenvoy.com/docs/mod/psychic/play) · [Companion orders](https://docs.iafenvoy.com/docs/mod/psychic/behaviors) · [Extension guide](https://docs.iafenvoy.com/docs/mod/psychic/extensions) · [Chat guide](https://docs.iafenvoy.com/docs/mod/psychic/chat)

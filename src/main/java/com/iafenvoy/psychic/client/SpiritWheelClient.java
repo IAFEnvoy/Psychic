@@ -44,11 +44,8 @@ public final class SpiritWheelClient {
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> {
-            WheelMenuContent.register(SpiritWheel.SOURCE, (player, source) -> entries);
-            WheelDefinitions.register(new WheelDefinition(Psychic.id("companion"), List.of(SpiritWheel.SOURCE.id()),
-                    WheelMode.TRIGGER, false, KeyMappingHolder.standalone(OPEN), null));
-        });
+        WheelMenuContent.register(SpiritWheel.SOURCE, (player, source) -> entries);
+        WheelDefinitions.register(new WheelDefinition(Psychic.id("companion"), List.of(SpiritWheel.SOURCE.id()), WheelMode.TRIGGER, false, KeyMappingHolder.standalone(OPEN), null));
     }
 
     @SubscribeEvent
@@ -61,18 +58,44 @@ public final class SpiritWheelClient {
     }
 
     private record Entry(SpiritWheelS2CPayload.Entry data) implements WheelMenuEntry {
-        @Override public WheelEntryKind kind() { return SpiritWheel.KIND; }
-        @Override public Identifier id() { return this.data.id(); }
-        @Override public Component title() { return this.data.title(); }
-        @Override public Optional<IconReference> icon() { return this.data.icon(); }
-        @Override public long cooldownTicks(Player player) { return Math.max(0L, this.data.cooldownEnd() - player.level().getGameTime()); }
-        @Override public long cooldownLength(Player player) { return this.data.cooldownLength(); }
-        @Override public boolean usable(Player player) { return this.data.unavailable().isEmpty() && this.cooldownTicks(player) == 0; }
+        @Override
+        public WheelEntryKind kind() {
+            return SpiritWheel.KIND;
+        }
+
+        @Override
+        public Identifier id() {
+            return this.data.id();
+        }
+
+        @Override
+        public Component title() {
+            return this.data.title();
+        }
+
+        @Override
+        public Optional<IconReference> icon() {
+            return this.data.icon();
+        }
+
+        @Override
+        public long cooldownTicks(Player player) {
+            return Math.max(0L, this.data.cooldownEnd() - player.level().getGameTime());
+        }
+
+        @Override
+        public long cooldownLength(Player player) {
+            return this.data.cooldownLength();
+        }
+
+        @Override
+        public boolean usable(Player player) {
+            return this.data.unavailable().isEmpty() && this.cooldownTicks(player) == 0;
+        }
 
         @Override
         public List<Component> tooltip(Player player) {
-            return this.data.unavailable().map(reason -> List.of(this.title(), reason))
-                    .orElseGet(() -> WheelMenuEntry.super.tooltip(player));
+            return this.data.unavailable().map(reason -> List.of(this.title(), reason)).orElseGet(() -> WheelMenuEntry.super.tooltip(player));
         }
     }
 }

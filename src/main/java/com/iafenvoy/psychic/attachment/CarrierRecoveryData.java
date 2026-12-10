@@ -27,7 +27,6 @@ public final class CarrierRecoveryData {
             Codec.unboundedMap(UUIDUtil.STRING_CODEC, Pending.CODEC).optionalFieldOf("pending", Map.of()).forGetter(data -> data.pending),
             Codec.LONG.optionalFieldOf("guard_until", 0L).forGetter(CarrierRecoveryData::guardUntil)
     ).apply(i, CarrierRecoveryData::new));
-
     private final Map<UUID, Pending> pending;
     private long guardUntil;
 
@@ -66,13 +65,11 @@ public final class CarrierRecoveryData {
     }
 
     public List<RecoveryToken> unissuedFragments() {
-        return this.pending.entrySet().stream().filter(entry -> !entry.getValue().fragmentIssued())
-                .map(entry -> new RecoveryToken(entry.getKey(), entry.getValue().fracture())).toList();
+        return this.pending.entrySet().stream().filter(entry -> !entry.getValue().fragmentIssued()).map(entry -> new RecoveryToken(entry.getKey(), entry.getValue().fracture())).toList();
     }
 
     public void issued(RecoveryToken token) {
-        this.pending.computeIfPresent(token.spirit(), (id, entry) -> entry.fracture().equals(token.fracture())
-                ? new Pending(entry.fracture(), entry.carrier(), true) : entry);
+        this.pending.computeIfPresent(token.spirit(), (id, entry) -> entry.fracture().equals(token.fracture()) ? new Pending(entry.fracture(), entry.carrier(), true) : entry);
     }
 
     public long guardUntil() {

@@ -1,0 +1,14 @@
+{
+  "title": "achievement.psychic.mine_sixty_four.title",
+  "description": "achievement.psychic.mine_sixty_four.description",
+  "criterion": {
+    "type": "psychic:task_result",
+    "behavior": "psychic:mine",
+    "result": "psychic:mined",
+    "count": 64
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.mine_sixty_four.message"
+  }
+}

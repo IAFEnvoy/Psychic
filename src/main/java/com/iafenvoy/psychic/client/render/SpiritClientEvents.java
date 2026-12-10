@@ -22,7 +22,6 @@ public final class SpiritClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(PsychicEntityTypes.SPIRIT_ENTITY.get(), SpiritEntityRenderer::new);
-        event.registerEntityRenderer(PsychicEntityTypes.MATERIAL_TRANSFER.get(),
-                context -> new ThrownItemRenderer<>(context, 0.85f, false));
+        event.registerEntityRenderer(PsychicEntityTypes.MATERIAL_TRANSFER.get(), context -> new ThrownItemRenderer<>(context, 0.85f, false));
     }
 }

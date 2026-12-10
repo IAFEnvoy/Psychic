@@ -25,8 +25,7 @@ public final class SpiritReplies {
     }
 
     public static Component message(Result<Component> result) {
-        return result.getData().orElseGet(() -> result.getFailure().map(Failure::message)
-                .orElseGet(() -> Component.translatable("psychic.reply.done")));
+        return result.getData().orElseGet(() -> result.getFailure().map(Failure::message).orElseGet(() -> Component.translatable("psychic.reply.done")));
     }
 
     private record ActionFailure(String key, Component message) implements Failure {

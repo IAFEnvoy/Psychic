@@ -1,0 +1,13 @@
+{
+  "title": "achievement.psychic.first_defend.title",
+  "description": "achievement.psychic.first_defend.description",
+  "criterion": {
+    "type": "psychic:task_result",
+    "behavior": "psychic:defend",
+    "result": "psychic:hit"
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.first_defend.message"
+  }
+}

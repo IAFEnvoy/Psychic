@@ -15,7 +15,7 @@ public record TaskMana(double manaPerSecond, double minimumMana, double instantM
     ).apply(i, TaskMana::new));
 
     public int manaPerTick() {
-        return (int) Math.round(this.manaPerSecond * SpiritGrowthProfile.MANA_SCALE / 20);
+        return manaUnits(this.manaPerSecond / 20);
     }
 
     public int transferUnits() {
@@ -31,6 +31,6 @@ public record TaskMana(double manaPerSecond, double minimumMana, double instantM
     }
 
     private static int manaUnits(double amount) {
-        return (int) Math.round(amount * SpiritGrowthProfile.MANA_SCALE);
+        return Math.clamp(Math.round(amount * SpiritGrowthProfile.MANA_SCALE), 0, Integer.MAX_VALUE);
     }
 }

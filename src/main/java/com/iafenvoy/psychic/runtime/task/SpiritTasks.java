@@ -6,13 +6,14 @@ import com.iafenvoy.psychic.attachment.BlockSpiritData;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.SpiritBehavior;
 import com.iafenvoy.psychic.data.SpiritIdentity;
-import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.data.SpiritModules;
+import com.iafenvoy.psychic.data.spirit.builtin.AssistAction;
+import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
+import com.iafenvoy.psychic.runtime.SpiritAchievements;
+import com.iafenvoy.psychic.runtime.SpiritProgression;
 import com.iafenvoy.psychic.runtime.SpiritService;
 import com.iafenvoy.psychic.runtime.SpiritTeam;
-import com.iafenvoy.psychic.runtime.SpiritProgression;
-import com.iafenvoy.psychic.runtime.SpiritAchievements;
 import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -83,8 +84,8 @@ public final class SpiritTasks {
                         && candidate.value().trigger().filter(trigger::equals).isPresent())
                 .sorted(Comparator.comparingInt(candidate -> candidate.value().policy().priority())).toList()) {
             Identifier id = entry.key().identifier();
-            var threat = actor instanceof ServerPlayer
-                    && entry.value().action() instanceof com.iafenvoy.psychic.data.action.AssistAction
+            UUID threat = actor instanceof ServerPlayer
+                    && entry.value().action() instanceof AssistAction
                     ? event.eventTarget().map(LivingEntity::getUUID).orElse(null) : null;
             if (runtime.isCoolingDown(id, threat)) continue;
             Result<Component> result = SpiritService.execute(actor, event.target(), id, event.arguments(), event.eventTarget());

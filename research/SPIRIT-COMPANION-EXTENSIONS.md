@@ -158,4 +158,4 @@ Saturn 的灰显是显示提示，点击仍可能发请求。服务端按条目 
 
 推荐按通灵物品成就和轮盘、等级解锁、载体传承、挡刀及复原的顺序实现。载体传承先验证身份移动和数据包规则，再由残片复用这套校验。
 
-[基础设计](DESIGN.md) · [任务设计](TASK-DESIGN.md) · [成长设计](SPIRIT-MANA-AND-PROGRESSION.md) · [模块绑定](SPIRIT-MODULE-REGISTRIES.md) · [Weapon Spirit 参考源码](https://github.com/nyxs1814/weapon-spirit/tree/1432cf407c386bf0e660641266eee7d43ca7a2bc)
+[基础设计](DESIGN.md) · [任务设计](TASK-DESIGN.md) · [成长设计](SPIRIT-MANA-AND-PROGRESSION.md) · [模块绑定](SPIRIT-MODULE-REGISTRIES.md)

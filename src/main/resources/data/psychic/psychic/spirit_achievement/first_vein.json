@@ -1,0 +1,13 @@
+{
+  "title": "achievement.psychic.first_vein.title",
+  "description": "achievement.psychic.first_vein.description",
+  "criterion": {
+    "type": "psychic:task_result",
+    "behavior": "psychic:mine_vein",
+    "result": "psychic:mined"
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.first_vein.message"
+  }
+}

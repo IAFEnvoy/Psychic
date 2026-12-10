@@ -34,6 +34,7 @@ import java.util.stream.Stream;
 
 public final class SpiritCallRegistries {
     private static final RegistryAccess BUILTIN = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+    @SuppressWarnings("NullableProblems")
     private static final List<Source<?>> SOURCES = List.of(
             named(Registries.ITEM, Item::getDescriptionId),
             named(Registries.BLOCK, Block::getDescriptionId),
@@ -49,11 +50,8 @@ public final class SpiritCallRegistries {
             described(Registries.JUKEBOX_SONG, JukeboxSong::description),
             byId(Registries.BIOME, "biome"),
             byId(Registries.DIMENSION_TYPE, "dimension_type"),
-            new Source<>(Registries.POTION, (id, potion) -> Stream.concat(Stream.of(id.toLanguageKey("potion")),
-                    Stream.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION, Items.TIPPED_ARROW)
-                            .map(item -> item.getDescriptionId() + ".effect." + potion.name()))),
-            new Source<>(Registries.BANNER_PATTERN, (id, pattern) -> Stream.concat(Stream.of(pattern.translationKey()),
-                    Arrays.stream(DyeColor.values()).map(color -> pattern.translationKey() + "." + color.getName())))
+            new Source<>(Registries.POTION, (id, potion) -> Stream.concat(Stream.of(id.toLanguageKey("potion")), Stream.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION, Items.TIPPED_ARROW).map(item -> item.getDescriptionId() + ".effect." + potion.name()))),
+            new Source<>(Registries.BANNER_PATTERN, (id, pattern) -> Stream.concat(Stream.of(pattern.translationKey()), Arrays.stream(DyeColor.values()).map(color -> pattern.translationKey() + "." + color.getName())))
     );
     private static final Map<Identifier, Source<?>> BY_ID = SOURCES.stream().collect(Collectors.toUnmodifiableMap(source -> source.key().identifier(), Function.identity()));
 
@@ -82,9 +80,7 @@ public final class SpiritCallRegistries {
     }
 
     private static <T> boolean exists(RegistryAccess access, ResourceKey<Registry<T>> key, Candidate candidate) {
-        return lookup(access, key).filter(registry -> candidate.tag()
-                ? registry.get(TagKey.create(key, candidate.id())).filter(set -> set.size() > 0).isPresent()
-                : registry.containsKey(candidate.id())).isPresent();
+        return lookup(access, key).filter(registry -> candidate.tag() ? registry.get(TagKey.create(key, candidate.id())).filter(set -> set.size() > 0).isPresent() : registry.containsKey(candidate.id())).isPresent();
     }
 
     private static <T> Optional<Registry<T>> lookup(RegistryAccess access, ResourceKey<Registry<T>> key) {
@@ -98,13 +94,12 @@ public final class SpiritCallRegistries {
     private static <T> Source<T> described(ResourceKey<Registry<T>> key, Function<T, Component> name) {
         return new Source<>(key, (id, value) -> {
             Component component = name.apply(value);
-            return component != null && component.getContents() instanceof TranslatableContents translated
-                    && translated.getArgs().length == 0 ? Stream.of(translated.getKey()) : Stream.empty();
+            return component != null && component.getContents() instanceof TranslatableContents translated && translated.getArgs().length == 0 ? Stream.of(translated.getKey()) : Stream.empty();
         });
     }
 
     private static <T> Source<T> byId(ResourceKey<Registry<T>> key, String prefix) {
-        return new Source<>(key, (id, value) -> Stream.of(id.toLanguageKey(prefix)));
+        return new Source<>(key, (id, _) -> Stream.of(id.toLanguageKey(prefix)));
     }
 
     private record Source<T>(ResourceKey<Registry<T>> key, BiFunction<Identifier, T, Stream<String>> translationKeys) {

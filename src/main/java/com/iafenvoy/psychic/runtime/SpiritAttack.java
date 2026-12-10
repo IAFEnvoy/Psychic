@@ -1,7 +1,7 @@
 package com.iafenvoy.psychic.runtime;
 
-import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.SpiritContext;
+import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.data.ability.StrikeAbility;
 import com.iafenvoy.psychic.entity.SpiritEntity;

@@ -4,8 +4,8 @@ import com.iafenvoy.assistant.routing.DirectiveContract;
 import com.iafenvoy.psychic.api.SpiritAction;
 import com.iafenvoy.psychic.api.TaskPolicy;
 import com.iafenvoy.psychic.runtime.MaterialWords;
-import com.iafenvoy.saturn.util.codec.MiscCodecs;
 import com.iafenvoy.saturn.data.IconReference;
+import com.iafenvoy.saturn.util.codec.MiscCodecs;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
@@ -16,7 +16,8 @@ import java.util.Optional;
 
 public record SpiritBehavior(List<String> commands, Map<String, List<String>> examples,
                              Optional<Identifier> trigger, boolean arguments, SpiritAction action, TaskPolicy policy,
-                             Optional<String> toolDescription, Optional<DirectiveContract> routing, Optional<Wheel> wheel) {
+                             Optional<String> toolDescription, Optional<DirectiveContract> routing,
+                             Optional<Wheel> wheel) {
     public static final Codec<SpiritBehavior> CODEC = RecordCodecBuilder.create(i -> i.group(
             MiscCodecs.NOT_BLANK_STRING.listOf().optionalFieldOf("commands", List.of()).forGetter(SpiritBehavior::commands),
             Codec.unboundedMap(Codec.STRING, MiscCodecs.NOT_BLANK_STRING.listOf()).optionalFieldOf("examples", Map.of()).forGetter(SpiritBehavior::examples),

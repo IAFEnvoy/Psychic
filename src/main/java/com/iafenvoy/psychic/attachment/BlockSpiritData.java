@@ -18,9 +18,7 @@ public final class BlockSpiritData {
     private final DataStorageHolder<Identifier> storage;
     private final TaskScheduler scheduler = new TaskScheduler();
     private long cookCount;
-    private ItemStack cookInput = ItemStack.EMPTY;
-    private ItemStack cookedInput = ItemStack.EMPTY;
-    private ItemStack cookedOutput = ItemStack.EMPTY;
+    private ItemStack cookInput = ItemStack.EMPTY, cookedInput = ItemStack.EMPTY, cookedOutput = ItemStack.EMPTY;
     private @Nullable PendingLoad pendingLoad;
     private @Nullable Identifier bulkSmeltingTask;
 

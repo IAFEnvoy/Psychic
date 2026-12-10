@@ -6,12 +6,15 @@ import com.iafenvoy.psychic.attachment.CarrierRecoveryData;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.SpiritModules;
 import com.iafenvoy.psychic.data.ability.GuardAbility;
+import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.saturn.data.ability.Ability;
 import com.iafenvoy.saturn.data.condition.AlwaysCondition;
 import com.iafenvoy.saturn.util.formula.FormulaContext;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -21,6 +24,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -35,11 +39,11 @@ public final class SpiritGuard {
     }
 
     public static boolean protect(ServerPlayer player, DamageSource source, float damage) {
-        var level = player.level();
+        ServerLevel level = player.level();
         if (!level.getServer().isSameThread() || player.isRemoved() || player.isSpectator()
                 || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return false;
 
-        var recovery = CarrierRecoveryData.of(player);
+        CarrierRecoveryData recovery = CarrierRecoveryData.of(player);
         long now = level.getServer().overworld().getGameTime();
         if (recovery.guardUntil() > now) return false;
         UUID selected = LivingSpiritData.existing(player).flatMap(LivingSpiritData::selection).orElse(null);
@@ -47,9 +51,9 @@ public final class SpiritGuard {
         boolean pvp = attacker instanceof Player && attacker != player
                 || attacker instanceof TamableAnimal pet && pet.getOwner() instanceof Player owner && owner != player;
 
-        var candidates = new ArrayList<Candidate>();
+        ArrayList<Candidate> candidates = new ArrayList<>();
         for (Carried target : SpiritService.carried(player)) {
-            var spirit = SpiritCompanions.entity(player, target).orElse(null);
+            SpiritEntity spirit = SpiritCompanions.entity(player, target).orElse(null);
             if (!target.heldBy(player)
                     && (spirit == null || !spirit.isAlive() || spirit.distanceToSqr(player) > GUARD_RANGE * GUARD_RANGE))
                 continue;
@@ -62,11 +66,11 @@ public final class SpiritGuard {
                         || pvp && !guard.allowPvp() || !canWear(player, target, guard)
                         || !SpiritProgression.canPay(level, target, 0, guard.manaUnits(), false)) continue;
                 Entity caster = spirit == null ? player : spirit;
-                var formula = FormulaContext.of(player).withCaster(caster).withTarget(attacker);
+                FormulaContext formula = FormulaContext.of(player).withCaster(caster).withTarget(attacker);
                 if (!ability.condition().test(caster, formula) || !guard.damageCondition().test(source, damage, formula))
                     continue;
                 int remaining = remainingAfterGuard(target.stack(), guard);
-                candidates.add(new Candidate(target, spiritId, entry.unwrapKey().map(key -> key.identifier()).orElse(EVENT),
+                candidates.add(new Candidate(target, spiritId, entry.unwrapKey().map(ResourceKey::identifier).orElse(EVENT),
                         guard, remaining == 0, guard.damageCondition() != AlwaysCondition.INSTANCE,
                         spirit != null && spirit.hasTasks(),
                         target.stack().isDamageableItem() ? target.stack().getMaxDamage() - target.stack().getDamageValue() - remaining : 0,
@@ -121,9 +125,9 @@ public final class SpiritGuard {
             stack.setDamageValue(stack.getMaxDamage() - surviving);
             return;
         }
-        var fracture = CarrierRecovery.capture(player, stack);
+        CarrierRecovery.Fracture fracture = CarrierRecovery.capture(player, stack);
         if (fracture == null) return;
-        var item = stack.getItem();
+        Item item = stack.getItem();
         EquipmentSlot slot = stack == player.getMainHandItem() ? EquipmentSlot.MAINHAND
                 : stack == player.getOffhandItem() ? EquipmentSlot.OFFHAND : null;
         stack.shrink(1);
