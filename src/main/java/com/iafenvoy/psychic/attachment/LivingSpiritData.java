@@ -9,6 +9,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +19,8 @@ public final class LivingSpiritData {
     private final List<SpiritFlight> flights;
     private @Nullable UUID selection;
     private final List<TaskCooldown> cooldowns = new ArrayList<>();
+
+    private final Map<InstantTask, Long> instantCooldowns = new HashMap<>();
 
     public LivingSpiritData() {
         this(new ArrayList<>());
@@ -52,17 +56,40 @@ public final class LivingSpiritData {
 
     public void expireCooldowns(long now) {
         this.cooldowns.removeIf(cooldown -> cooldown.deadline() <= now);
+        this.instantCooldowns.values().removeIf(deadline -> deadline <= now);
     }
 
     public boolean isCoolingDown(Identifier task) {
-        return this.cooldowns.stream().anyMatch(cooldown -> cooldown.task().equals(task));
+        return this.isCoolingDown(task, null);
     }
 
     public void startCooldown(Identifier task, long deadline) {
-        this.cooldowns.removeIf(cooldown -> cooldown.task().equals(task));
-        this.cooldowns.add(new TaskCooldown(task, deadline));
+        this.startCooldown(task, null, deadline);
     }
 
-    private record TaskCooldown(Identifier task, long deadline) {
+    public boolean isCoolingDown(Identifier task, @Nullable UUID threat) {
+        return this.cooldowns.stream().anyMatch(cooldown -> cooldown.task().equals(task)
+                && java.util.Objects.equals(cooldown.threat(), threat));
+    }
+
+    public void startCooldown(Identifier task, @Nullable UUID threat, long deadline) {
+        this.cooldowns.removeIf(cooldown -> cooldown.task().equals(task) && java.util.Objects.equals(cooldown.threat(), threat));
+        this.cooldowns.add(new TaskCooldown(task, threat, deadline));
+    }
+
+    public long instantCooldown(UUID spirit, Identifier behavior, long now) {
+        long deadline = this.instantCooldowns.getOrDefault(new InstantTask(spirit, behavior), 0L);
+        return deadline > now ? deadline : 0;
+    }
+
+    public void startInstantCooldown(UUID spirit, Identifier behavior, long now, int length) {
+        this.expireCooldowns(now);
+        this.instantCooldowns.put(new InstantTask(spirit, behavior), now + length);
+    }
+
+    private record InstantTask(UUID spirit, Identifier behavior) {
+    }
+
+    private record TaskCooldown(Identifier task, @Nullable UUID threat, long deadline) {
     }
 }

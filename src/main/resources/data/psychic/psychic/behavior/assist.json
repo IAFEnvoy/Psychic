@@ -1,4 +1,5 @@
 {
+  "growth": {"experience_per_result": 2},
   "type": "triggered",
   "target_types": [
     "carried"

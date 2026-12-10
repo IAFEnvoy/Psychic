@@ -5,7 +5,8 @@
     "psychic:watch_smelt",
     "psychic:unwatch_smelt",
     "psychic:smelt_when_available",
-    "psychic:cancel"
+    "psychic:cancel",
+    "psychic:notify_smelt"
   ],
   "task_mana": {
     "psychic:smelt": {"minimum_mana": 5, "transfer_mana": 1},

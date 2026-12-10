@@ -7,6 +7,8 @@ import com.iafenvoy.psychic.network.payload.SpiritGrowthS2CPayload;
 import com.iafenvoy.psychic.network.payload.SpiritGrowthS2CPayload.Entry;
 import com.iafenvoy.psychic.runtime.SpiritProgression;
 import com.iafenvoy.psychic.runtime.SpiritService;
+import com.iafenvoy.psychic.runtime.SpiritWheel;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
@@ -23,13 +25,16 @@ public final class SpiritGrowthNetwork {
         SpiritGrowthS2CPayload update = player.isAlive() && !player.isSpectator() ? snapshot(player) : SpiritGrowthS2CPayload.EMPTY;
         if (!update.equals(LAST.getOrDefault(player, SpiritGrowthS2CPayload.EMPTY))) {
             LAST.put(player, update);
-            PacketDistributor.sendToPlayer(player, update);
+            if (NetworkRegistry.hasChannel(player.connection, SpiritGrowthS2CPayload.TYPE.id()))
+                PacketDistributor.sendToPlayer(player, update);
         }
+        if (!player.isAlive() || player.isSpectator()) SpiritWheel.invalidate(player);
     }
 
     private static SpiritGrowthS2CPayload snapshot(ServerPlayer player) {
         List<SpiritTarget> targets = SpiritService.nearby(player);
         Optional<SpiritTarget> selected = PsychicCommands.selected(player, targets);
+        SpiritWheel.sync(player, selected);
         Optional<UUID> id = selected.flatMap(SpiritTarget::identity).map(SpiritIdentity::id);
         List<Entry> entries = targets.stream().filter(target -> target instanceof SpiritTarget.Carried || selected.filter(target::equals).isPresent())
                 .map(target -> entry(player, target)).filter(Objects::nonNull).limit(SpiritGrowthS2CPayload.MAX_ENTRIES).toList();

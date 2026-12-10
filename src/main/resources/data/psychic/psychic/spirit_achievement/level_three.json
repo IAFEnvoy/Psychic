@@ -1,0 +1,13 @@
+{
+  "title": "achievement.psychic.level_three.title",
+  "description": "achievement.psychic.level_three.description",
+  "criterion": {
+    "type": "psychic:level",
+    "level": 3
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "target": "self",
+    "message": "achievement.psychic.level_three.message"
+  }
+}

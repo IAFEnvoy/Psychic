@@ -5,11 +5,14 @@ import com.iafenvoy.psychic.data.*;
 import com.iafenvoy.psychic.runtime.SpiritStorage;
 import com.iafenvoy.saturn.data.storage.DataStorage;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -22,6 +25,34 @@ public final class SpiritStorages {
     public static final Identifier INVENTORY = Psychic.id("inventory");
     public static final Identifier FURNACE_ORDER = Psychic.id("furnace_order");
     public static final Identifier FURNACE_TRIGGER = Psychic.id("furnace_trigger");
+
+    public static final Identifier ACHIEVEMENTS = Psychic.id("achievements");
+
+    public record AchievementProgress(int count, boolean completed) {
+        private static final Codec<AchievementProgress> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.intRange(0, Integer.MAX_VALUE).fieldOf("count").forGetter(AchievementProgress::count),
+                Codec.BOOL.fieldOf("completed").forGetter(AchievementProgress::completed)
+        ).apply(i, AchievementProgress::new));
+    }
+
+    public static final class Achievements extends Value<Map<Identifier, AchievementProgress>> {
+        public static final MapCodec<Achievements> CODEC = Codec.unboundedMap(Identifier.CODEC, AchievementProgress.CODEC)
+                .fieldOf("progress").xmap(Achievements::new, Achievements::value);
+
+        public Achievements(Map<Identifier, AchievementProgress> value) {
+            super(Map.copyOf(value));
+        }
+
+        @Override
+        public MapCodec<Achievements> codec() {
+            return CODEC;
+        }
+
+        @Override
+        public Achievements copy() {
+            return new Achievements(this.value());
+        }
+    }
 
     private SpiritStorages() {
     }

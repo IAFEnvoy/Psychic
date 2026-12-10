@@ -15,6 +15,9 @@ public final class PsychicResourceKeys {
     public static final ResourceKey<Registry<SpiritModule>> SPIRIT_MODULE = key("spirit_module");
     public static final ResourceKey<Registry<SpiritModuleBinding>> MODULE_BINDING = key("module_binding");
 
+    public static final ResourceKey<Registry<SpiritAchievement>> SPIRIT_ACHIEVEMENT = key("spirit_achievement");
+    public static final ResourceKey<Registry<CarrierTransferRule>> CARRIER_TRANSFER = key("carrier_transfer");
+
     private static <T> ResourceKey<Registry<T>> key(String path) {
         return ResourceKey.createRegistryKey(Psychic.id(path));
     }

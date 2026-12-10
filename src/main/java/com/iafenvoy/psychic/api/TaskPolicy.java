@@ -13,7 +13,7 @@ import java.util.Locale;
 
 public record TaskPolicy(Kind type, int priority, List<Target> targetTypes, List<Identifier> requires,
                          boolean interruptible, boolean resume, int timeoutTicks, int cooldownTicks,
-                         double experiencePerResult) {
+                         double experiencePerResult, int minimumLevel) {
     public static final MapCodec<TaskPolicy> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             Kind.CODEC.fieldOf("type").forGetter(TaskPolicy::type),
             Codec.INT.optionalFieldOf("priority", 10).forGetter(TaskPolicy::priority),
@@ -23,7 +23,8 @@ public record TaskPolicy(Kind type, int priority, List<Target> targetTypes, List
             Codec.BOOL.optionalFieldOf("resume", true).forGetter(TaskPolicy::resume),
             Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("timeout_ticks", 0).forGetter(TaskPolicy::timeoutTicks),
             Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("cooldown_ticks", 0).forGetter(TaskPolicy::cooldownTicks),
-            Codec.doubleRange(0, 10_000).optionalFieldOf("experience_per_result", 0.0).codec().optionalFieldOf("growth", 0.0).forGetter(TaskPolicy::experiencePerResult)
+            Codec.doubleRange(0, 10_000).optionalFieldOf("experience_per_result", 0.0).codec().optionalFieldOf("growth", 0.0).forGetter(TaskPolicy::experiencePerResult),
+            Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("minimum_level", 1).forGetter(TaskPolicy::minimumLevel)
     ).apply(i, TaskPolicy::new));
 
     public int experienceUnits() {

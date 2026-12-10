@@ -4,6 +4,7 @@ import com.iafenvoy.psychic.Psychic;
 import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.api.TaskMana;
+import com.iafenvoy.psychic.api.TaskPolicy;
 import com.iafenvoy.psychic.data.SpiritGrowth;
 import com.iafenvoy.psychic.data.SpiritGrowthProfile;
 import com.iafenvoy.psychic.data.SpiritIdentity;
@@ -90,6 +91,10 @@ public final class SpiritProgression {
         writeMana(target, growth, next);
     }
 
+    public static int rank(ServerLevel level, SpiritTarget target) {
+        return target.growth().map(growth -> profile(level, target).level(growth.experience())).orElse(1);
+    }
+
     public static SpiritGrowthProfile profile(ServerLevel level, SpiritTarget target) {
         Registry<SpiritGrowthProfile> profiles = level.registryAccess().lookupOrThrow(PsychicResourceKeys.GROWTH_PROFILE);
         return SpiritService.definition(level, target).flatMap(entry -> profiles.get(entry.value().growthProfile()))
@@ -124,6 +129,13 @@ public final class SpiritProgression {
     public static boolean canStart(SpiritContext context) {
         TaskMana cost = context.task().orElseThrow().mana();
         return canPay(context.level(), context.target(), cost.minimumUnits(), 0);
+    }
+
+    public static boolean ready(SpiritContext context) {
+        TaskMana cost = context.task().orElseThrow().mana();
+        int instant = context.task().orElseThrow().kind() == TaskPolicy.Kind.INSTANT
+                ? cost.instantUnits() : 0;
+        return canPay(context.level(), context.target(), cost.minimumUnits(), instant, false);
     }
 
     public static boolean payInstant(SpiritContext context) {
@@ -163,15 +175,26 @@ public final class SpiritProgression {
         return canPay(level, target, minimum, cost, true);
     }
 
-    private static boolean canPay(ServerLevel level, SpiritTarget target, int minimum, int cost, boolean charge) {
+    static boolean canPay(ServerLevel level, SpiritTarget target, int minimum, int cost, boolean charge) {
         if (minimum == 0 && cost == 0) return true;
         SpiritIdentity state = target.identity().orElse(null);
         if (state == null) return false;
-        SpiritGrowth growth = readGrowth(target, profile(level, target));
-        if (growth == null || growth.mana() - reserved(level.getServer(), state.id()) < Math.max(minimum, cost))
+        if (availableMana(level, target) < Math.max(minimum, cost))
             return false;
-        if (charge) writeMana(target, growth, growth.mana() - cost);
+        if (charge) {
+            SpiritGrowth growth = readGrowth(target, profile(level, target));
+            if (growth == null) return false;
+            writeMana(target, growth, growth.mana() - cost);
+        }
         return true;
+    }
+
+    static int availableMana(ServerLevel level, SpiritTarget target) {
+        SpiritGrowth growth = target.growth().orElse(null);
+        if (growth == null) return 0;
+        SpiritGrowthProfile profile = profile(level, target);
+        int mana = Math.min(growth.mana(), profile.manaLimit(profile.level(growth.experience())));
+        return Math.max(0, mana - target.identity().map(state -> reserved(level.getServer(), state.id())).orElse(0));
     }
 
     public static void award(SpiritContext context, int results) {
@@ -190,6 +213,7 @@ public final class SpiritProgression {
         int after = profile.level(updated);
         if (updated != growth.experience()) target.growth(new SpiritGrowth(growth.mana(), updated));
         if (after > before) {
+            SpiritAchievements.levelChanged(level, target, before, after);
             state.owner().map(EntityReference::getUUID).map(level.getServer().getPlayerList()::getPlayer)
                     .ifPresent(owner -> SpiritService.reply(owner, target, Component.translatable("psychic.growth.level_up", after)));
         }

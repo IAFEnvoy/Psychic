@@ -1,0 +1,20 @@
+{
+  "type": "instant",
+  "target_types": [
+    "carried"
+  ],
+  "commands": [
+    "取回",
+    "equip"
+  ],
+  "wheel": {
+    "title": "psychic.wheel.equip",
+    "order": 30,
+    "icon": {
+      "id": "minecraft:iron_sword"
+    }
+  },
+  "action": {
+    "type": "psychic:equip"
+  }
+}

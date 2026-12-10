@@ -28,6 +28,11 @@ public final class TaskScheduler {
         return true;
     }
 
+    public long cooldownEnd(Identifier id, long now) {
+        long deadline = this.cooldowns.getOrDefault(id, 0L);
+        return deadline > now ? deadline : 0;
+    }
+
     public boolean contains(Identifier id) {
         return this.jobs.stream().anyMatch(job -> job.task.id().equals(id));
     }

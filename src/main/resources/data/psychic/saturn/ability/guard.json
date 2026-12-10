@@ -1,0 +1,10 @@
+{
+  "type": "psychic:guard",
+  "minimum_level": 5,
+  "mana": 40,
+  "durability": 8,
+  "surviving_durability": 1,
+  "cooldown_ticks": 1200,
+  "allow_break": true,
+  "hidden": true
+}

@@ -1,0 +1,15 @@
+{
+  "title": "achievement.psychic.first_delivery.title",
+  "description": "achievement.psychic.first_delivery.description",
+  "criterion": {
+    "type": "psychic:task_result",
+    "behavior": "psychic:fetch",
+    "result": "psychic:delivered",
+    "count": 1
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "target": "self",
+    "message": "achievement.psychic.first_delivery.message"
+  }
+}

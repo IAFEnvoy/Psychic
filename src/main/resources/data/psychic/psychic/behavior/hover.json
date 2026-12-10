@@ -1,4 +1,5 @@
 {
+  "wheel": {"title": "psychic.wheel.hover", "order": 10, "icon": {"id": "minecraft:feather"}},
   "type": "instant",
   "target_types": [
     "carried"

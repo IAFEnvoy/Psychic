@@ -1,0 +1,6 @@
+{
+  "source_item_tag": "psychic:sword",
+  "target_item_tag": "psychic:sword",
+  "medium": {"ingredient": "minecraft:amethyst_shard", "count": 1},
+  "recovery": {"ingredient": "minecraft:amethyst_shard", "count": 3}
+}

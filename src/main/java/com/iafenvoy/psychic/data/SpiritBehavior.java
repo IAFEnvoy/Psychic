@@ -5,6 +5,7 @@ import com.iafenvoy.psychic.api.SpiritAction;
 import com.iafenvoy.psychic.api.TaskPolicy;
 import com.iafenvoy.psychic.runtime.MaterialWords;
 import com.iafenvoy.saturn.util.codec.MiscCodecs;
+import com.iafenvoy.saturn.data.IconReference;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
@@ -15,7 +16,7 @@ import java.util.Optional;
 
 public record SpiritBehavior(List<String> commands, Map<String, List<String>> examples,
                              Optional<Identifier> trigger, boolean arguments, SpiritAction action, TaskPolicy policy,
-                             Optional<String> toolDescription, Optional<DirectiveContract> routing) {
+                             Optional<String> toolDescription, Optional<DirectiveContract> routing, Optional<Wheel> wheel) {
     public static final Codec<SpiritBehavior> CODEC = RecordCodecBuilder.create(i -> i.group(
             MiscCodecs.NOT_BLANK_STRING.listOf().optionalFieldOf("commands", List.of()).forGetter(SpiritBehavior::commands),
             Codec.unboundedMap(Codec.STRING, MiscCodecs.NOT_BLANK_STRING.listOf()).optionalFieldOf("examples", Map.of()).forGetter(SpiritBehavior::examples),
@@ -24,11 +25,24 @@ public record SpiritBehavior(List<String> commands, Map<String, List<String>> ex
             SpiritAction.CODEC.fieldOf("action").forGetter(SpiritBehavior::action),
             TaskPolicy.CODEC.forGetter(SpiritBehavior::policy),
             MiscCodecs.NOT_BLANK_STRING.optionalFieldOf("tool_description").forGetter(SpiritBehavior::toolDescription),
-            DirectiveContract.CODEC.optionalFieldOf("routing").forGetter(SpiritBehavior::routing)
+            DirectiveContract.CODEC.optionalFieldOf("routing").forGetter(SpiritBehavior::routing),
+            Wheel.CODEC.optionalFieldOf("wheel").forGetter(SpiritBehavior::wheel)
     ).apply(i, SpiritBehavior::new));
 
     public boolean callable() {
         return this.kind() == TaskPolicy.Kind.ACTIVE || this.kind() == TaskPolicy.Kind.INSTANT;
+    }
+
+    public boolean onWheel() {
+        return this.wheel.isPresent() && this.callable() && this.acceptsArguments("");
+    }
+
+    public record Wheel(String title, int order, Optional<IconReference> icon) {
+        public static final Codec<Wheel> CODEC = RecordCodecBuilder.create(i -> i.group(
+                MiscCodecs.NOT_BLANK_STRING.fieldOf("title").forGetter(Wheel::title),
+                Codec.INT.optionalFieldOf("order", 0).forGetter(Wheel::order),
+                IconReference.CODEC.optionalFieldOf("icon").forGetter(Wheel::icon)
+        ).apply(i, Wheel::new));
     }
 
     public boolean acceptsArguments(String text) {

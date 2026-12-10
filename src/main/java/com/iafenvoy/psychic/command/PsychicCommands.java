@@ -2,15 +2,20 @@ package com.iafenvoy.psychic.command;
 
 import com.iafenvoy.assistant.text.TextAnnotations;
 import com.iafenvoy.psychic.Psychic;
+import com.iafenvoy.psychic.runtime.SpiritAchievements;
+import com.iafenvoy.psychic.runtime.SpiritWheel;
 import com.iafenvoy.psychic.api.SpiritReplies;
 import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.attachment.LivingSpiritData;
 import com.iafenvoy.psychic.data.SpiritIdentity;
 import com.iafenvoy.psychic.data.SpiritNames;
+import com.iafenvoy.psychic.menu.CarrierTransferMenu;
+import com.iafenvoy.psychic.runtime.CarrierRecovery;
 import com.iafenvoy.psychic.runtime.MaterialWords;
 import com.iafenvoy.psychic.runtime.SpiritCompanions;
 import com.iafenvoy.psychic.runtime.SpiritService;
 import com.iafenvoy.psychic.runtime.SpiritTaskRouter;
+import com.iafenvoy.psychic.runtime.SpiritTeam;
 import com.iafenvoy.saturn.runtime.resulting.Result;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -40,6 +45,10 @@ public final class PsychicCommands {
                         .then(Commands.literal("block").executes(context -> awaken(context.getSource().getPlayerOrException(), true))))
                 .then(Commands.literal("select").then(Commands.argument("name", StringArgumentType.greedyString())
                         .executes(context -> select(context.getSource().getPlayerOrException(), StringArgumentType.getString(context, "name")))))
+                .then(Commands.literal("achievements").executes(context -> achievements(context.getSource().getPlayerOrException())))
+                .then(Commands.literal("transfer").executes(context -> CarrierTransferMenu.open(context.getSource().getPlayerOrException())))
+                .then(Commands.literal("recover").executes(context -> CarrierTransferMenu.openRecovery(context.getSource().getPlayerOrException()))
+                        .then(Commands.literal("list").executes(context -> CarrierRecovery.list(context.getSource().getPlayerOrException()))))
                 .then(Commands.literal("equip").executes(context -> equip(context.getSource().getPlayerOrException())))
                 .then(nameCommand("name", false, NameEdit.PRIMARY))
                 .then(aliasCommands(false))
@@ -49,6 +58,15 @@ public final class PsychicCommands {
                 .then(Commands.literal("assist")
                         .then(Commands.literal("on").executes(context -> assist(context.getSource().getPlayerOrException(), true)))
                         .then(Commands.literal("off").executes(context -> assist(context.getSource().getPlayerOrException(), false)))));
+    }
+
+    private static int achievements(ServerPlayer player) {
+        SpiritTarget target = selected(player, SpiritService.nearby(player)).orElse(null);
+        if (target == null) return tell(player, "psychic.reply.no_target");
+        List<Component> entries = SpiritAchievements.describe(player.level(), target);
+        if (entries.isEmpty()) return tell(player, "psychic.achievement.empty");
+        entries.forEach(entry -> SpiritService.reply(player, target, entry));
+        return entries.size();
     }
 
     private static int equip(ServerPlayer player) {
@@ -94,12 +112,18 @@ public final class PsychicCommands {
             if (!lower.startsWith(prefix)) continue;
             String command = lower.substring(prefix.length()).strip();
             if (command.equals("回背") || command.equals("back")) {
+                SpiritTeam.cancelPending(player);
                 List<SpiritTarget.Carried> team = SpiritService.carried(player);
                 if (team.isEmpty()) player.sendSystemMessage(Component.translatable("psychic.reply.no_target"));
                 team.forEach(target -> SpiritService.reply(player, target,
                         SpiritService.execute(player, target, Psychic.id("back"), "", Optional.empty())));
             } else {
-                player.sendSystemMessage(Component.translatable("psychic.reply.team"));
+                int offset = text.length() - command.length();
+                String action = text.substring(offset);
+                TextAnnotations hints = mentions.slice(offset, text.length());
+                MaterialWords words = MaterialWords.fromAnnotations(action, hints);
+                if (!SpiritTeam.route(player, action, words) && !SpiritTaskRouter.routeTeamWithModel(player, action, words, hints))
+                    player.sendSystemMessage(Component.translatable("psychic.reply.team"));
             }
             return;
         }
@@ -123,9 +147,13 @@ public final class PsychicCommands {
             route(player, matches, text, longest, mentions);
             return;
         }
-        selected(player, available).ifPresentOrElse(target -> route(player, List.of(target), text, 0, mentions),
-                () -> player.sendSystemMessage(Component.translatable(available.isEmpty()
-                        ? "psychic.reply.no_target" : "psychic.reply.ambiguous")));
+        MaterialWords words = MaterialWords.fromAnnotations(text, mentions);
+        if (SpiritTeam.route(player, text, words)) return;
+        Optional<SpiritTarget> selected = selected(player, available);
+        if (selected.isPresent()) SpiritTaskRouter.route(player, List.of(selected.get()), text, words, mentions);
+        else if (!SpiritTaskRouter.routeTeamWithModel(player, text, words, mentions))
+            player.sendSystemMessage(Component.translatable(available.isEmpty()
+                    ? "psychic.reply.no_target" : "psychic.reply.ambiguous"));
     }
 
     private static SpiritNames addressAliases(ServerPlayer player, SpiritTarget target) {
@@ -198,6 +226,7 @@ public final class PsychicCommands {
             return tell(player, matches.isEmpty() ? "psychic.reply.no_target" : "psychic.reply.ambiguous");
         SpiritTarget target = matches.getFirst();
         LivingSpiritData.of(player).select(target.identity().orElseThrow().id());
+        SpiritWheel.invalidate(player);
         return tell(player, "psychic.reply.selected", SpiritService.name(target));
     }
 

@@ -6,6 +6,9 @@
     "AbstractFurnaceMixin",
     "BlockDropsMixin",
     "BlockEntityPlacementMixin",
+    "CarrierDurabilityMixin",
+    "CarrierMenuSaveMixin",
+    "SpiritGuardMixin",
     "SpiritBlockGrowthMixin",
     "FurnaceAccessor"
   ],

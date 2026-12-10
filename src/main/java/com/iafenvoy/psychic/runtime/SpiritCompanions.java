@@ -77,16 +77,23 @@ public final class SpiritCompanions {
     public static Result<Component> equip(ServerPlayer player, Carried target) {
         if (target.identity().filter(value -> SpiritService.available(player, target, value)).isEmpty())
             return SpiritReplies.error("psychic.reply.access");
-        SpiritFlight flight = flight(player, target.stack()).orElse(null);
-        if (flight == null || flight.entity() == null || !flight.entity().isMounted())
-            return SpiritReplies.error("psychic.reply.equip_back");
-        if (!player.getMainHandItem().isEmpty()) return SpiritReplies.error("psychic.reply.equip_hand");
+        Optional<Component> unavailable = equipUnavailable(player, target);
+        if (unavailable.isPresent()) return SpiritReplies.error(unavailable.get());
+        SpiritFlight flight = flight(player, target.stack()).orElseThrow();
         target.state(target.state().posed(Pose.BACK));
         player.getInventory().setItem(player.getInventory().getSelectedSlot(), flight.take());
         player.getInventory().setChanged();
         flights(player).remove(flight);
         updateBackSlots(player);
         return SpiritReplies.ok("psychic.reply.equipped");
+    }
+
+    public static Optional<Component> equipUnavailable(ServerPlayer player, Carried target) {
+        if (entity(player, target).filter(SpiritEntity::isMounted).isEmpty())
+            return Optional.of(Component.translatable("psychic.reply.equip_back"));
+        if (!player.getMainHandItem().isEmpty())
+            return Optional.of(Component.translatable("psychic.reply.equip_hand"));
+        return Optional.empty();
     }
 
     public static Result<Component> deploymentError(LivingEntity player) {
@@ -121,6 +128,14 @@ public final class SpiritCompanions {
     static Optional<SpiritFlight> flight(LivingEntity player, ItemStack stack) {
         return existingFlights(player).stream().flatMap(List::stream)
                 .filter(flight -> flight.stack() == stack).findFirst();
+    }
+
+    static void retireBroken(ServerPlayer owner, ItemStack stack) {
+        flight(owner, stack).ifPresent(flight -> {
+            flight.take();
+            flights(owner).remove(flight);
+            updateBackSlots(owner);
+        });
     }
 
     public static @Nullable SpiritEntity deploy(LivingEntity player, Carried target) {

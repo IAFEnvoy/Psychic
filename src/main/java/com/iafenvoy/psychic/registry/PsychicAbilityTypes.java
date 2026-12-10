@@ -14,6 +14,7 @@ public final class PsychicAbilityTypes {
 
     public static final DeferredHolder<MapCodec<? extends AbilityType>, MapCodec<StorageAbility>> STORAGE = REGISTRY.register("storage", () -> StorageAbility.CODEC);
     public static final DeferredHolder<MapCodec<? extends AbilityType>, MapCodec<StrikeAbility>> STRIKE = REGISTRY.register("strike", () -> StrikeAbility.CODEC);
+    public static final DeferredHolder<MapCodec<? extends AbilityType>, MapCodec<GuardAbility>> GUARD = REGISTRY.register("guard", () -> GuardAbility.CODEC);
     public static final DeferredHolder<MapCodec<? extends AbilityType>, MapCodec<BlockInteractionAbility>> BLOCK_INTERACTION = REGISTRY.register("block_interaction", () -> BlockInteractionAbility.CODEC);
     public static final DeferredHolder<MapCodec<? extends AbilityType>, MapCodec<ToolUseAbility>> TOOL_USE = REGISTRY.register("tool_use", () -> ToolUseAbility.CODEC);
     public static final DeferredHolder<MapCodec<? extends AbilityType>, MapCodec<ShearingAbility>> SHEARING = REGISTRY.register("shearing", () -> ShearingAbility.CODEC);

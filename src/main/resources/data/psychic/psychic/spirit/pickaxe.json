@@ -1,4 +1,5 @@
 {
+  "achievement_tags": ["#psychic:pickaxe"],
   "item_tag": "psychic:pickaxe",
   "material_search_range": 8,
   "render": "psychic:pickaxe"

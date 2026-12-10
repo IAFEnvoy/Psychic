@@ -114,7 +114,10 @@ public final class SpiritEvents {
 
     @SubscribeEvent
     public static void unloadLevel(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel level) SpiritProgression.unload(level);
+        if (event.getLevel() instanceof ServerLevel level) {
+            SpiritProgression.unload(level);
+            SpiritTeam.unload(level);
+        }
     }
 
     @SubscribeEvent
@@ -129,6 +132,7 @@ public final class SpiritEvents {
     public static void tick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             SpiritCompanions.tick(player);
+            CarrierRecovery.deliverFragments(player);
         }
     }
 
@@ -160,7 +164,9 @@ public final class SpiritEvents {
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             clearPlayerHits(player);
+            SpiritTeam.cancelPending(player);
             SpiritTaskRouter.invalidate(player);
+            SpiritWheel.invalidate(player);
             SpiritCompanions.suspend(player);
         }
     }
@@ -169,7 +175,9 @@ public final class SpiritEvents {
     public static void changeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             clearPlayerHits(player);
+            SpiritTeam.cancelPending(player);
             SpiritTaskRouter.invalidate(player);
+            SpiritWheel.invalidate(player);
             SpiritCompanions.suspend(player);
         }
     }

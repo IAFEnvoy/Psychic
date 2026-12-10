@@ -13,6 +13,10 @@ public final class PsychicActionTypes {
 
     public static final DeferredHolder<MapCodec<? extends SpiritAction>, MapCodec<SetPoseAction>> POSE = REGISTRY.register("pose", () -> SetPoseAction.CODEC);
     public static final DeferredHolder<MapCodec<? extends SpiritAction>, MapCodec<StatusAction>> STATUS = REGISTRY.register("status", () -> StatusAction.CODEC);
+    public static final DeferredHolder<MapCodec<? extends SpiritAction>, MapCodec<EquipSpiritAction>> EQUIP = REGISTRY.register("equip", () -> EquipSpiritAction.CODEC);
+    public static final DeferredHolder<MapCodec<? extends SpiritAction>, MapCodec<WatchThreatsAction>> WATCH_THREATS = REGISTRY.register("watch_threats", () -> WatchThreatsAction.CODEC);
+    public static final DeferredHolder<MapCodec<? extends SpiritAction>, MapCodec<MineVeinAction>> MINE_VEIN = REGISTRY.register("mine_vein", () -> MineVeinAction.CODEC);
+    public static final DeferredHolder<MapCodec<? extends SpiritAction>, MapCodec<NotifySmeltAction>> NOTIFY_SMELT = REGISTRY.register("notify_smelt", () -> NotifySmeltAction.CODEC);
     public static final DeferredHolder<MapCodec<? extends SpiritAction>, MapCodec<SayAction>> SAY = REGISTRY.register("say", () -> SayAction.CODEC);
     public static final DeferredHolder<MapCodec<? extends SpiritAction>, MapCodec<AssistAction>> ASSIST = REGISTRY.register("assist", () -> AssistAction.CODEC);
     public static final DeferredHolder<MapCodec<? extends SpiritAction>, MapCodec<CollectAction>> COLLECT = REGISTRY.register("collect", () -> CollectAction.CODEC);

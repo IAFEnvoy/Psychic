@@ -1,0 +1,14 @@
+{
+  "title": "achievement.psychic.first_assist.title",
+  "description": "achievement.psychic.first_assist.description",
+  "criterion": {
+    "type": "psychic:task_result",
+    "behavior": "psychic:assist",
+    "result": "psychic:hit",
+    "count": 1
+  },
+  "bi_entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.first_assist.message"
+  }
+}

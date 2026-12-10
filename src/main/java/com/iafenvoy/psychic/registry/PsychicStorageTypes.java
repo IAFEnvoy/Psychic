@@ -20,6 +20,8 @@ public final class PsychicStorageTypes {
     public static final DeferredHolder<MapCodec<? extends DataStorage>, MapCodec<SpiritStorages.Order>> ORDER = REGISTRY.register("furnace_order", () -> SpiritStorages.Order.CODEC);
     public static final DeferredHolder<MapCodec<? extends DataStorage>, MapCodec<SpiritStorages.Trigger>> TRIGGER = REGISTRY.register("furnace_trigger", () -> SpiritStorages.Trigger.CODEC);
 
+    public static final DeferredHolder<MapCodec<? extends DataStorage>, MapCodec<SpiritStorages.Achievements>> ACHIEVEMENTS = REGISTRY.register("achievements", () -> SpiritStorages.Achievements.CODEC);
+
     static {
         BlockSpiritTransfer.retainInBlock(SpiritStorages.FURNACE_ORDER);
     }

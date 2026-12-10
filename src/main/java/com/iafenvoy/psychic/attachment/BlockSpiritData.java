@@ -7,6 +7,7 @@ import com.iafenvoy.psychic.runtime.task.TaskScheduler;
 import com.iafenvoy.saturn.data.storage.DataStorageHolder;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jspecify.annotations.Nullable;
 
@@ -16,6 +17,10 @@ public final class BlockSpiritData {
     public static final MapCodec<BlockSpiritData> CODEC = SpiritData.STORAGE_CODEC.fieldOf("storage").xmap(BlockSpiritData::new, BlockSpiritData::storage);
     private final DataStorageHolder<Identifier> storage;
     private final TaskScheduler scheduler = new TaskScheduler();
+    private long cookCount;
+    private ItemStack cookInput = ItemStack.EMPTY;
+    private ItemStack cookedInput = ItemStack.EMPTY;
+    private ItemStack cookedOutput = ItemStack.EMPTY;
     private @Nullable PendingLoad pendingLoad;
     private @Nullable Identifier bulkSmeltingTask;
 
@@ -41,6 +46,29 @@ public final class BlockSpiritData {
 
     public TaskScheduler scheduler() {
         return this.scheduler;
+    }
+
+    public long cookCount() {
+        return this.cookCount;
+    }
+
+    public ItemStack cookedInput() {
+        return this.cookedInput;
+    }
+
+    public ItemStack cookedOutput() {
+        return this.cookedOutput;
+    }
+
+    public void beginCookTick(ItemStack input) {
+        if (!ItemStack.isSameItemSameComponents(this.cookInput, input))
+            this.cookInput = input.copyWithCount(1);
+    }
+
+    public void recordCook(ItemStack output) {
+        this.cookCount++;
+        this.cookedInput = this.cookInput;
+        this.cookedOutput = output.copyWithCount(1);
     }
 
     public Optional<PendingLoad> pendingLoad() {

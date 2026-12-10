@@ -1,4 +1,5 @@
 {
+  "achievement_tags": ["#psychic:sword"],
   "item_tag": "psychic:sword",
   "material_search_range": 8,
   "render": "psychic:sword"

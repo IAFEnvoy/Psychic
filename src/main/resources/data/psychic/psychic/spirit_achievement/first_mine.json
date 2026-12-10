@@ -1,0 +1,15 @@
+{
+  "title": "achievement.psychic.first_mine.title",
+  "description": "achievement.psychic.first_mine.description",
+  "criterion": {
+    "type": "psychic:task_result",
+    "behavior": "psychic:mine",
+    "result": "psychic:mined",
+    "count": 1
+  },
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "target": "self",
+    "message": "achievement.psychic.first_mine.message"
+  }
+}

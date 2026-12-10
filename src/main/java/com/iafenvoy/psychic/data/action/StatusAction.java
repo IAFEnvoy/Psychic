@@ -7,6 +7,8 @@ import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.data.SpiritState;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.runtime.SpiritProgression;
+import com.iafenvoy.psychic.data.SpiritBehavior;
+import java.util.Comparator;
 import com.iafenvoy.psychic.runtime.task.SpiritTasks;
 import com.iafenvoy.psychic.runtime.task.TaskScheduler;
 import com.iafenvoy.saturn.runtime.resulting.Result;
@@ -31,7 +33,22 @@ public record StatusAction() implements SpiritAction {
     public Result<Component> execute(SpiritContext context) {
         Result<Component> status = this.describe(context);
         SpiritProgression.View growth = SpiritProgression.view(context.level(), context.target());
-        return growth == null ? status : status.mapData(message -> message.copy().append(" · ").append(growth.status()));
+        if (growth == null) return status;
+        var next = SpiritTasks.definitions(context.level(), context.target()).stream()
+                .filter(entry -> entry.value().policy().minimumLevel() > growth.rank())
+                .min(Comparator.comparingInt(entry -> entry.value().policy().minimumLevel()));
+        return status.mapData(message -> {
+            var detail = message.copy().append(" · ").append(growth.status());
+            next.ifPresent(entry -> {
+                SpiritBehavior behavior = entry.value();
+                Component name = behavior.wheel().map(wheel -> Component.translatable(wheel.title()))
+                        .map(Component.class::cast)
+                        .orElseGet(() -> Component.literal(behavior.commands().stream().findFirst()
+                                .orElse(entry.key().identifier().toString())));
+                detail.append(" · ").append(Component.translatable("psychic.growth.next_behavior", name, behavior.policy().minimumLevel()));
+            });
+            return detail;
+        });
     }
 
     private Result<Component> describe(SpiritContext context) {

@@ -143,21 +143,36 @@ public final class SpiritEntity extends PathfinderMob {
         return this.entityData.get(RENDER_POSE) == FLYING;
     }
 
+    private final java.util.List<Goal> passiveGoals = new java.util.ArrayList<>();
+    private int passiveRank;
+
+    private void refreshPassiveGoals(ServerLevel level) {
+        var target = new SpiritTarget.Carried(this.stack);
+        int rank = SpiritProgression.rank(level, target);
+        if (rank == this.passiveRank) return;
+        this.passiveRank = rank;
+        this.passiveGoals.forEach(this.goalSelector::removeGoal);
+        this.passiveGoals.clear();
+        List<Holder.Reference<SpiritBehavior>> passive = SpiritTasks.definitions(level, target).stream()
+                .filter(entry -> entry.value().kind() == TaskPolicy.Kind.PASSIVE && entry.value().policy().minimumLevel() <= rank)
+                .sorted(Comparator.comparingInt(entry -> entry.value().policy().priority())).toList();
+        for (Holder.Reference<SpiritBehavior> entry : passive) {
+            if (!SpiritTasks.requirements(level, target, entry.value())) continue;
+            Goal goal = entry.value().action().createGoal(this);
+            if (goal != null) {
+                this.passiveGoals.add(goal);
+                this.goalSelector.addGoal(entry.value().policy().priority(), goal);
+            }
+        }
+    }
+
     public void initialize(LivingEntity player, int slot, int count, Identifier profile, Pose pose) {
         this.owner = player;
         this.entityData.set(OWNER_ID, player.getId());
         this.setBackSlot(slot, count);
         this.setIdlePose(pose);
         this.updateDisplay(profile);
-        ServerLevel level = (ServerLevel) player.level();
-        List<Holder.Reference<SpiritBehavior>> passive = SpiritTasks.definitions(level, new SpiritTarget.Carried(this.stack)).stream()
-                .filter(entry -> entry.value().kind() == TaskPolicy.Kind.PASSIVE)
-                .sorted(Comparator.comparingInt(entry -> entry.value().policy().priority())).toList();
-        for (Holder.Reference<SpiritBehavior> entry : passive) {
-            Goal goal = entry.value().action().createGoal(this);
-            if (goal != null && SpiritTasks.requirements(level, new SpiritTarget.Carried(this.stack), entry.value()))
-                this.goalSelector.addGoal(entry.value().policy().priority(), goal);
-        }
+        this.refreshPassiveGoals((ServerLevel) player.level());
         if (player instanceof ServerPlayer && pose == Pose.BACK) {
             this.entityData.set(MOUNTED, true);
             this.setNoAi(true);
@@ -405,6 +420,10 @@ public final class SpiritEntity extends PathfinderMob {
         return true;
     }
 
+    public long cooldownEnd(Identifier id, long now) {
+        return this.tasks.cooldownEnd(id, now);
+    }
+
     public Optional<TaskScheduler.Snapshot> foregroundTask() {
         return this.tasks.foreground();
     }
@@ -449,10 +468,12 @@ public final class SpiritEntity extends PathfinderMob {
             LivingEntity player = this.owner;
             if (player == null || player.level() != level || player.isRemoved() || !player.isAlive() || player.isSpectator()
                     || this.stack.isEmpty()) {
+                this.cancelTasks();
                 this.discard();
                 return;
             }
             this.setInvisible(player.isInvisible());
+            if (this.tickCount % 20 == 0) this.refreshPassiveGoals(level);
             this.tasks.expire(level.getGameTime());
             if (player instanceof ServerPlayer) {
                 this.tickFlightMana(level);

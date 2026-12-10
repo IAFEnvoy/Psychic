@@ -1,6 +1,7 @@
 package com.iafenvoy.psychic.runtime;
 
 import com.iafenvoy.psychic.api.SpiritTarget;
+import com.iafenvoy.psychic.api.SpiritContext;
 import com.iafenvoy.psychic.api.TaskExecution;
 import com.iafenvoy.psychic.data.ability.StrikeAbility;
 import com.iafenvoy.psychic.entity.SpiritEntity;
@@ -19,6 +20,7 @@ final class SpiritAttack implements TaskExecution {
     private static final double STRIKE_DISTANCE = 1.5;
     private static final int APPROACH_TIMEOUT = 60;
 
+    private final SpiritContext context;
     private final LivingEntity owner;
     private final SpiritEntity entity;
     private final LivingEntity target;
@@ -30,14 +32,15 @@ final class SpiritAttack implements TaskExecution {
     private int ticksOutOfReach;
     private Vec3 poseDirection = Vec3.ZERO;
 
-    SpiritAttack(LivingEntity owner, SpiritEntity entity, LivingEntity target, StrikeAbility strike, EntityCondition condition) {
-        this.owner = owner;
+    SpiritAttack(SpiritContext context, SpiritEntity entity, LivingEntity target, StrikeAbility strike, EntityCondition condition) {
+        this.context = context;
+        this.owner = context.actor();
         this.entity = entity;
         this.target = target;
         this.strike = strike;
         this.condition = condition;
         this.route = entity.flightRoute();
-        this.nextAttack = owner.level().getGameTime() + 12;
+        this.nextAttack = this.owner.level().getGameTime() + 12;
     }
 
     FormulaContext formula() {
@@ -95,8 +98,11 @@ final class SpiritAttack implements TaskExecution {
         if (!this.allowsStrike(formula)) return true;
         double damage = this.strike.damage().evaluate(formula);
         this.nextAttack = now + this.strike.intervalTicks();
-        if (this.strike.damage().assertFinite(damage) && damage > 0)
-            SpiritService.strike(this.owner, this.entity, this.target, (float) Math.min(damage, 20), this.strike.onHit(), formula);
+        if (this.strike.damage().assertFinite(damage) && damage > 0
+                && SpiritService.strike(this.owner, this.entity, this.target, (float) Math.min(damage, 20), this.strike.onHit(), formula)) {
+            SpiritAchievements.result(this.context, SpiritService.HIT, 1);
+            SpiritProgression.award(this.context, 1);
+        }
         if (this.target.isAlive()) return false;
         if (!SpiritStorage.hasItems(this.entity.stack())) return true;
         this.poseDirection = Vec3.ZERO;
@@ -107,6 +113,11 @@ final class SpiritAttack implements TaskExecution {
     @Override
     public Vec3 poseDirection() {
         return this.poseDirection.lengthSqr() > 0 ? this.poseDirection : this.departurePoseDirection();
+    }
+
+    @Override
+    public void stopped(End reason) {
+        SpiritService.finishAttack(this.owner, this.target, this);
     }
 
     @Override

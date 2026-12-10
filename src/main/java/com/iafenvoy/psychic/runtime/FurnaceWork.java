@@ -248,6 +248,7 @@ public final class FurnaceWork {
     }
 
     public static void beforeTick(ServerLevel level, AbstractFurnaceBlockEntity furnace) {
+        BlockSpiritData.existing(furnace).ifPresent(runtime -> runtime.beginCookTick(furnace.getItem(INPUT)));
         SpiritTarget.Fixed target = new SpiritTarget.Fixed(furnace);
         target.identity().ifPresent(state -> order(target).ifPresent(order -> {
             if (!state.ownedBy(order.requester())) {
@@ -265,6 +266,7 @@ public final class FurnaceWork {
     }
 
     public static void cooked(ServerLevel level, AbstractFurnaceBlockEntity furnace) {
+        BlockSpiritData.existing(furnace).ifPresent(runtime -> runtime.recordCook(furnace.getItem(OUTPUT)));
         SpiritTarget.Fixed target = new SpiritTarget.Fixed(furnace);
         target.identity().flatMap(state -> order(target).filter(order -> state.ownedBy(order.requester()))).ifPresent(order -> {
             ItemStack output = furnace.getItem(OUTPUT);

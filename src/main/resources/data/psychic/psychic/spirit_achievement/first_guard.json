@@ -1,0 +1,9 @@
+{
+  "title": "achievement.psychic.first_guard.title",
+  "description": "achievement.psychic.first_guard.description",
+  "criterion": {"type": "psychic:event", "event": "psychic:guard"},
+  "entity_action": {
+    "type": "psychic:spirit_message",
+    "message": "achievement.psychic.first_guard.message"
+  }
+}

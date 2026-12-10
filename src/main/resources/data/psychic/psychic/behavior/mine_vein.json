@@ -1,0 +1,24 @@
+{
+  "type": "active",
+  "target_types": [
+    "carried"
+  ],
+  "minimum_level": 3,
+  "commands": [
+    "采掘矿脉",
+    "mine vein"
+  ],
+  "timeout_ticks": 300,
+  "requires": [
+    "psychic:flight"
+  ],
+  "growth": {
+    "experience_per_result": 2
+  },
+  "action": {
+    "type": "psychic:mine_vein",
+    "block_tag": "c:ores",
+    "max_blocks": 8,
+    "radius": 4
+  }
+}

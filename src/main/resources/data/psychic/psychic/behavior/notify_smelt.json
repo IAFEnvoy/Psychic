@@ -1,0 +1,15 @@
+{
+  "type": "active",
+  "target_types": [
+    "fixed"
+  ],
+  "minimum_level": 3,
+  "commands": [
+    "烧好叫我",
+    "notify me when smelted"
+  ],
+  "timeout_ticks": 1200,
+  "action": {
+    "type": "psychic:notify_smelt"
+  }
+}

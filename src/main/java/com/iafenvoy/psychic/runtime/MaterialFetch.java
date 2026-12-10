@@ -68,6 +68,7 @@ public final class MaterialFetch {
         List<TaskCargo> cargo = target.storage(SpiritStorages.CARGO, SpiritStorages.Cargo.class).map(SpiritStorages.Cargo::value).orElse(null);
         if (cargo == null) return 0;
         List<TaskCargo> remaining = new ArrayList<>();
+        Map<net.minecraft.resources.Identifier, Integer> deliveredByBehavior = new LinkedHashMap<>();
         int delivered = 0;
         long experience = 0;
         try (Transaction transaction = Transaction.openRoot()) {
@@ -75,16 +76,18 @@ public final class MaterialFetch {
             for (TaskCargo batch : cargo) {
                 int inserted = inventory.insert(batch.resource(), batch.amount(), transaction);
                 delivered += inserted;
+                if (inserted > 0) deliveredByBehavior.merge(batch.behavior(), inserted, Integer::sum);
                 experience += (long) inserted * batch.experiencePerItem();
                 if (inserted < batch.amount())
-                    remaining.add(new TaskCargo(batch.resource(), batch.amount() - inserted, batch.experiencePerItem()));
+                    remaining.add(new TaskCargo(batch.resource(), batch.amount() - inserted, batch.experiencePerItem(), batch.behavior()));
             }
             if (delivered == 0) return 0;
             transaction.commit();
         }
         if (remaining.isEmpty()) target.clearStorage(SpiritStorages.CARGO);
         else target.storage(SpiritStorages.CARGO, new SpiritStorages.Cargo(remaining));
-        SpiritProgression.award(player.level(), new Carried(stack), experience);
+        deliveredByBehavior.forEach((behavior, count) -> SpiritAchievements.result(player.level(), target, behavior, SpiritAchievements.DELIVERED, count));
+        SpiritProgression.award(player.level(), target, experience);
         player.getInventory().setChanged();
         return delivered;
     }
@@ -144,7 +147,8 @@ public final class MaterialFetch {
                 this.incomplete = true;
             }
             if (this.collected == 0) {
-                this.reply(SpiritReplies.error("psychic.fetch.failed"));
+                if (this.context.teamWork().filter(SpiritTeam.Work::failedBeforeCommit).isEmpty())
+                    this.reply(SpiritReplies.error("psychic.fetch.failed"));
                 return true;
             }
             this.returning = true;
@@ -166,15 +170,18 @@ public final class MaterialFetch {
             int experience = this.context.task().orElseThrow().policy().experienceUnits();
             for (MaterialSources.Pickup pickup : pickups) {
                 this.collected += pickup.amount();
-                cargo.add(new TaskCargo(pickup.resource(), pickup.amount(), experience));
+                cargo.add(new TaskCargo(pickup.resource(), pickup.amount(), experience, this.context.task().orElseThrow().id()));
             }
             target.storage(SpiritStorages.CARGO, new SpiritStorages.Cargo(cargo));
+            this.context.teamWork().ifPresent(SpiritTeam.Work::committed);
             return true;
         }
 
         @Override
         public void stopped(End reason) {
             if (reason == End.COMPLETE || reason == End.CANCELLED) return;
+            if ((reason == End.INVALID || reason == End.TIMED_OUT)
+                    && this.context.teamWork().filter(SpiritTeam.Work::failedBeforeCommit).isPresent()) return;
             this.reply(SpiritReplies.error(this.collected == 0 ? "psychic.fetch.failed" : "psychic.fetch.carrying"));
         }
 

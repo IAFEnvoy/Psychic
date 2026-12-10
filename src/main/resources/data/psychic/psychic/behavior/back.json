@@ -1,4 +1,5 @@
 {
+  "wheel": {"title": "psychic.wheel.back", "order": 20, "icon": {"id": "minecraft:leather"}},
   "type": "instant",
   "target_types": [
     "carried"

@@ -2,7 +2,8 @@
   "tasks": [
     "psychic:back",
     "psychic:hover",
-    "psychic:free"
+    "psychic:free",
+    "psychic:equip"
   ],
   "task_mana": {
     "psychic:hover": {"mana_per_second": 0.5, "minimum_mana": 5},

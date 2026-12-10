@@ -1,0 +1,27 @@
+{
+  "type": "active",
+  "target_types": [
+    "carried"
+  ],
+  "minimum_level": 3,
+  "commands": [
+    "警戒",
+    "watch"
+  ],
+  "cooldown_ticks": 240,
+  "requires": [
+    "psychic:flight"
+  ],
+  "wheel": {
+    "title": "psychic.wheel.watch",
+    "order": 40,
+    "icon": {
+      "id": "minecraft:spyglass"
+    }
+  },
+  "action": {
+    "type": "psychic:watch_threats",
+    "duration_ticks": 200,
+    "range": 8
+  }
+}

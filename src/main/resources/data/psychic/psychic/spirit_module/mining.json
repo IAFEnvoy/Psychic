@@ -1,9 +1,11 @@
 {
   "tasks": [
-    "psychic:mine"
+    "psychic:mine",
+    "psychic:mine_vein"
   ],
   "task_mana": {
-    "psychic:mine": {"mana_per_second": 1, "minimum_mana": 5}
+    "psychic:mine": {"mana_per_second": 1, "minimum_mana": 5},
+    "psychic:mine_vein": {"mana_per_second": 1, "minimum_mana": 5}
   },
   "trigger_words": {
     "psychic:mine": [

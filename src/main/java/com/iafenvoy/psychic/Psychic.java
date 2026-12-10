@@ -4,6 +4,7 @@ import com.iafenvoy.jupiter.ConfigManager;
 import com.iafenvoy.jupiter.ServerConfigManager.PermissionChecker;
 import com.iafenvoy.psychic.config.PsychicServerConfig;
 import com.iafenvoy.psychic.registry.*;
+import com.iafenvoy.psychic.runtime.SpiritWheel;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
@@ -25,11 +26,15 @@ public final class Psychic {
         PsychicBlockActions.REGISTRY.register(bus);
         PsychicBlockConditions.REGISTRY.register(bus);
         PsychicDataComponents.REGISTRY.register(bus);
+        PsychicEntityActions.register(bus);
         PsychicEntityTypes.REGISTRY.register(bus);
         PsychicItemActions.REGISTRY.register(bus);
         PsychicItemConditions.REGISTRY.register(bus);
+        PsychicItems.REGISTRY.register(bus);
+        PsychicMenus.REGISTRY.register(bus);
         PsychicStorageTypes.REGISTRY.register(bus);
         PsychicTriggers.REGISTRY.register(bus);
+        SpiritWheel.register();
     }
 
     public static Identifier id(String path) {

@@ -10,6 +10,9 @@ import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.data.SpiritModules;
 import com.iafenvoy.psychic.registry.PsychicResourceKeys;
 import com.iafenvoy.psychic.runtime.SpiritService;
+import com.iafenvoy.psychic.runtime.SpiritTeam;
+import com.iafenvoy.psychic.runtime.SpiritProgression;
+import com.iafenvoy.psychic.runtime.SpiritAchievements;
 import com.iafenvoy.saturn.runtime.resulting.Result;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -52,6 +55,10 @@ public final class SpiritTasks {
                 .toList();
     }
 
+    public static boolean unlocked(ServerLevel level, SpiritTarget target, SpiritBehavior behavior) {
+        return behavior.policy().minimumLevel() <= 1 || SpiritProgression.rank(level, target) >= behavior.policy().minimumLevel();
+    }
+
     public static boolean requirements(ServerLevel level, SpiritTarget target, SpiritBehavior behavior) {
         for (Identifier requirement : behavior.policy().requires()) {
             BiPredicate<ServerLevel, SpiritTarget> test = REQUIREMENTS.get(requirement);
@@ -76,17 +83,21 @@ public final class SpiritTasks {
                         && candidate.value().trigger().filter(trigger::equals).isPresent())
                 .sorted(Comparator.comparingInt(candidate -> candidate.value().policy().priority())).toList()) {
             Identifier id = entry.key().identifier();
-            if (runtime.isCoolingDown(id)) continue;
+            var threat = actor instanceof ServerPlayer
+                    && entry.value().action() instanceof com.iafenvoy.psychic.data.action.AssistAction
+                    ? event.eventTarget().map(LivingEntity::getUUID).orElse(null) : null;
+            if (runtime.isCoolingDown(id, threat)) continue;
             Result<Component> result = SpiritService.execute(actor, event.target(), id, event.arguments(), event.eventTarget());
             if (result.getFailure().isPresent()) continue;
             if (entry.value().policy().cooldownTicks() > 0)
-                runtime.startCooldown(id, now + entry.value().policy().cooldownTicks());
+                runtime.startCooldown(id, threat, now + entry.value().policy().cooldownTicks());
             return result;
         }
         return SpiritReplies.error("psychic.reply.unsupported");
     }
 
     public static void validate(ServerLevel level) {
+        SpiritAchievements.validate(level);
         SpiritModules.validate(level, level.registryAccess().lookupOrThrow(PsychicResourceKeys.BEHAVIOR));
     }
 
@@ -103,6 +114,7 @@ public final class SpiritTasks {
                 || !task.mana().equals(SpiritModules.taskMana(level, context.target(), task.id()))
                 || definitions(level, context.target()).stream().noneMatch(entry -> entry.key().identifier().equals(task.id())
                 && entry.value().kind() == task.kind() && entry.value().policy().equals(task.policy())
+                && unlocked(level, context.target(), entry.value())
                 && entry.value().action().supportsActor(actor) && requirements(level, context.target(), entry.value())))
             return false;
         var guarded = new TaskExecution() {
@@ -120,8 +132,10 @@ public final class SpiritTasks {
             public boolean valid() {
                 return context.target().identity().filter(current -> current.id().equals(state.id())
                         && current.ownedBy(actor)
-                        && (!task.automatic() || SpiritService.availableForTask(context, current))).isPresent()
+                        && (!task.automatic() && context.teamWork().isEmpty()
+                        || SpiritService.availableForTask(context, current))).isPresent()
                         && definitions(level, context.target()).stream().anyMatch(entry -> entry.key().identifier().equals(task.id())
+                        && unlocked(level, context.target(), entry.value())
                         && entry.value().action().supportsActor(actor) && requirements(level, context.target(), entry.value()))
                         && execution.valid();
             }
@@ -150,7 +164,11 @@ public final class SpiritTasks {
 
             @Override
             public void stopped(End reason) {
-                execution.stopped(reason);
+                try {
+                    execution.stopped(reason);
+                } finally {
+                    context.teamWork().ifPresent(work -> work.stopped(reason));
+                }
             }
 
             @Override
@@ -184,7 +202,9 @@ public final class SpiritTasks {
             FIXED.put(block, true);
             return true;
         }
-        return context.entity().filter(entity -> entity.submit(task, guarded)).isPresent();
+        boolean submitted = context.entity().filter(entity -> entity.submit(task, guarded)).isPresent();
+        if (submitted) context.teamWork().ifPresent(SpiritTeam.Work::submitted);
+        return submitted;
     }
 
     public static Optional<TaskScheduler.Snapshot> foreground(SpiritContext context) {

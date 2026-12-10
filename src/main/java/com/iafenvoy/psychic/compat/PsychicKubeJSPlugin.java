@@ -6,6 +6,7 @@ import com.iafenvoy.psychic.api.SpiritTarget;
 import com.iafenvoy.psychic.data.action.ScriptCallbacks;
 import com.iafenvoy.psychic.entity.SpiritEntity;
 import com.iafenvoy.psychic.runtime.SpiritProgression;
+import com.iafenvoy.psychic.runtime.SpiritAchievements;
 import com.iafenvoy.psychic.runtime.SpiritService;
 import com.iafenvoy.saturn.runtime.resulting.Result;
 import dev.latvian.mods.kubejs.event.*;
@@ -20,6 +21,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class PsychicKubeJSPlugin implements KubeJSPlugin {
     private static final EventGroup GROUP = EventGroup.of("PsychicEvents");
@@ -47,7 +50,7 @@ public final class PsychicKubeJSPlugin implements KubeJSPlugin {
         SpiritEvent event = new SpiritEvent(context);
         EventResult result = ACTION.post(event, id);
         if (result.interruptTrue()) {
-            SpiritProgression.award(context, event.results);
+            event.commitResults();
             return Result.success(event.message == null ? Component.translatable("psychic.reply.done") : event.message);
         }
         if (result.interruptFalse() && event.message != null) return SpiritReplies.error(event.message);
@@ -57,7 +60,7 @@ public final class PsychicKubeJSPlugin implements KubeJSPlugin {
     private static boolean task(Identifier id, SpiritContext context, int tick) {
         SpiritEvent event = new SpiritEvent(context, tick);
         EventResult result = TASK.post(event, id);
-        if (!result.interruptFalse()) SpiritProgression.award(context, event.results);
+        if (!result.interruptFalse()) event.commitResults();
         if (event.message != null) SpiritService.reply(context.player(), context.target(), event.message);
         return result.interruptTrue() || result.interruptFalse();
     }
@@ -98,6 +101,7 @@ public final class PsychicKubeJSPlugin implements KubeJSPlugin {
         private final int tick;
         private @Nullable Component message;
         private int results;
+        private final Map<Identifier, Integer> achievementResults = new LinkedHashMap<>();
 
         private SpiritEvent(SpiritContext context) {
             this(context, 0);
@@ -140,6 +144,16 @@ public final class PsychicKubeJSPlugin implements KubeJSPlugin {
 
         public void setReply(String text) {
             this.message = Component.literal(text.substring(0, Math.min(text.length(), 160)));
+        }
+
+        public void reportAchievementResult(Identifier result, int count) {
+            if (count > 0) this.achievementResults.merge(result, count,
+                    (left, right) -> (int) Math.min(Integer.MAX_VALUE, (long) left + right));
+        }
+
+        private void commitResults() {
+            this.achievementResults.forEach((result, count) -> SpiritAchievements.result(this.context, result, count));
+            SpiritProgression.award(this.context, this.results);
         }
 
         public void addResults(int count) {
