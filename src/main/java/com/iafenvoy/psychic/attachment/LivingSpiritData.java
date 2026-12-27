@@ -52,7 +52,7 @@ public final class LivingSpiritData {
 
     public void expireCooldowns(long now) {
         this.cooldowns.removeIf(cooldown -> cooldown.deadline() <= now);
-        this.instantCooldowns.values().removeIf((long deadline) -> deadline <= now);
+        this.instantCooldowns.values().removeIf(deadline -> deadline <= now);
     }
 
     public boolean isCoolingDown(Identifier task) {

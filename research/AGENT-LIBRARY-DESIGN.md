@@ -1,6 +1,6 @@
 # assistant-core 独立 JAR 拆分设计
 
-**Assistant Core** 是独立的 NeoForge 模组，模组 ID 为 `assistant_core`。System 和 Psychic 都通过 `AssistantCore-MC` Git 子模块锁定源码版本，并将其作为 Gradle 独立构建引入。Psychic 通过 NeoForge Jar-in-Jar 把 Assistant Core 打入模组 JAR，客户端和服务端安装 Psychic 时会一并加载。两边都可以使用离线路由，并按需接入文字模型、TTS 和 ASR。
+**Assistant Core** 是独立的 NeoForge 模组，模组 ID 为 `assistant_core`。System 和 Psychic 都通过 CurseMaven 的 1.0 发布文件接入 Assistant Core，运行时客户端和服务端安装独立的 Assistant Core JAR。两边都可以使用离线路由，并按需接入文字模型、TTS 和 ASR。
 
 ```mermaid
 flowchart LR
@@ -76,12 +76,12 @@ Psychic 在本地匹配未能确定行为时，可以发起单次模型请求，
 1. HTTP、模型客户端、用量通知和执行预算已迁入 Assistant Core，并通过原有 System 入口接回。模型专属选项沿用现有请求格式。
 2. Assistant Core 提供本地语义匹配、直达判定和缓存。System 已接回现有路由及扩展工作流入口。Psychic 的伙伴行为例句和模型回退在玩法实现时接入。
 3. TTS、ASR 及现有供应商实现已迁入 Assistant Core。System 通过现有设置、录音、播放和用量入口调用库。
-4. System 和 Psychic 各自提交 `AssistantCore-MC` 子模块指针，由 GitHub Actions 递归检出。Psychic 的构建将 Assistant Core JAR 和依赖元数据放入产物的 `META-INF/jarjar/`。Assistant Core 也可从其仓库独立构建。 [Assistant Core 构建说明](https://github.com/IAFEnvoy/AssistantCore-MC/blob/7248fc07ee76324c027a613971fdb5b43ec7724a/README.md)
+4. System 和 Psychic 都通过 `implementation "curse.maven:assistant-core-1867510:10216740"` 接入 Assistant Core，发布时客户端和服务端单独安装 Assistant Core JAR。Assistant Core 也可从其仓库独立构建。 [Assistant Core 构建说明](https://github.com/IAFEnvoy/AssistantCore-MC/blob/7248fc07ee76324c027a613971fdb5b43ec7724a/README.md)
 5. System 的自由聊天、知识推理和网页研究已接入 Core 的 ReAct 执行入口。
 
 ## 首版验收
 
-- 构建 Assistant Core 及宿主模组，检查 Gradle 复合构建引用和运行时依赖。检查 Psychic 发布 JAR 内的 Assistant Core 和 Jar-in-Jar 元数据。用模拟模型验证文本回复和候选选择。
+- 构建 Assistant Core 及宿主模组，检查 CurseMaven 依赖和运行时依赖。用模拟模型验证文本回复和候选选择。
 - 在未配置模型时验证近义句可以直达。再验证否定句、缺少目标或分数接近的请求得到澄清或回退。用同一句话切换伙伴或重载数据包，确认路由按当前行为定义重新判断。
 - 用内存 PCM 音频源、模拟供应商响应和音频回调验证 ASR 流式与整段识别，以及 TTS 流式 PCM 和完整 WAV。检查取消、无效音频、鉴权失败和流式用量累计。System 客户端再验证麦克风、播放和草稿填充。
 - 在模拟请求中验证无效参数、候选外工具、预算耗尽和取消后迟到的模型结果。检查计费结果仍传给调用方，且迟到的结果没有触发游戏动作。

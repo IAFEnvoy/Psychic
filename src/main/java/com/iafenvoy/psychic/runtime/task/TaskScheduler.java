@@ -50,7 +50,7 @@ public final class TaskScheduler {
     }
 
     public void expire(long now) {
-        this.cooldowns.values().removeIf((long deadline) -> deadline <= now);
+        this.cooldowns.values().removeIf(deadline -> deadline <= now);
         for (Job job : List.copyOf(this.jobs)) {
             try {
                 if (!job.execution.valid()) this.finish(job, End.INVALID);

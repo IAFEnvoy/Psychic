@@ -12,14 +12,6 @@ tasks.named('wrapper', Wrapper).configure {
 version = mod_version
 group = mod_group_id
 
-def assistantCore = gradle.includedBuild('assistant-core')
-def assistantCoreMetadata = new Properties()
-def assistantCoreProperties = layout.projectDirectory.file(assistantCore.projectDir.toPath().resolve('gradle.properties').toString())
-assistantCoreMetadata.load(new StringReader(providers.fileContents(assistantCoreProperties).asText.get()))
-def assistantCoreVersion = assistantCoreMetadata.getProperty('mod_version')
-def saturnFileId = providers.gradleProperty('saturn_file_id').orNull
-def localSaturnVersion = providers.gradleProperty('saturn_local_version').orElse(saturnFileId == null ? saturn_version : '').get()
-
 sourceSets.main.resources {
     srcDir('src/generated/resources')
 
@@ -34,9 +26,6 @@ testModSourceSet.compileClasspath += sourceSets.main.output
 testModSourceSet.runtimeClasspath += sourceSets.main.output
 
 repositories {
-    if (!localSaturnVersion.isEmpty()) {
-        mavenLocal { content { includeModule('com.iafenvoy.saturn', 'Saturn') } }
-    }
     maven { url = 'https://cursemaven.com' }
     maven { url = 'https://maven.latvian.dev/releases' }
     maven { url = "https://maven.theillusivec4.top/" }
@@ -119,15 +108,8 @@ configurations {
 
 dependencies {
     implementation "curse.maven:jupiter-1072905:${jupiter_file_id}"
-    if (!localSaturnVersion.isEmpty()) {
-        implementation("com.iafenvoy.saturn:Saturn:${localSaturnVersion}") {
-            // Saturn includes exp4j and can run without its optional UI integration.
-            transitive = false
-        }
-    } else {
-        implementation "curse.maven:saturn-lib-1767455:${saturnFileId}"
-    }
-    implementation jarJar("com.iafenvoy.assistant:assistant-core:" + assistantCoreVersion)
+    implementation "curse.maven:saturn-lib-1767455:${saturn_file_id}"
+    implementation jarJar("curse.maven:assistant-core-1867510:10216740")
 
     compileOnly "dev.latvian.mods:kubejs-neoforge:${kubejs_version}"
 
@@ -143,7 +125,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_name               : mod_name,
             mod_license            : mod_license,
             mod_version            : mod_version,
-            assistant_core_version : assistantCoreVersion,
+            assistant_core_version : assistant_core_version,
             saturn_version         : saturn_version,
             jupiter_version        : jupiter_version,
     ]

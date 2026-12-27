@@ -40,6 +40,7 @@
   "config.psychic.server": "Psychic Server Settings",
   "config.psychic.server.gameplay": "Gameplay",
   "config.psychic.server.gameplay.launch_on_toss": "Launch companions when tossed",
+  "config.psychic.server.gameplay.anvil_awakening": "Allow awakening in an anvil",
   "config.psychic.server.ai": "AI",
   "config.psychic.server.ai.enabled": "Enable AI",
   "config.psychic.server.ai.endpoint": "Chat Completions endpoint",

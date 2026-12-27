@@ -28,6 +28,7 @@ public final class PsychicServerConfig extends AutoInitConfigContainer {
 
     public static final class Gameplay extends AutoInitConfigCategoryBase {
         public final BooleanEntry launchOnToss = BooleanEntry.builder("config.psychic.server.gameplay.launch_on_toss", true).key("launch_on_toss").build();
+        public final BooleanEntry anvilAwakening = BooleanEntry.builder("config.psychic.server.gameplay.anvil_awakening", true).key("anvil_awakening").build();
 
         private Gameplay() {
             super("gameplay", "config.psychic.server.gameplay");

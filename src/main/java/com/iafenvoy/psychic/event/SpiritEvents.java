@@ -5,18 +5,23 @@ import com.iafenvoy.psychic.config.PsychicServerConfig;
 import com.iafenvoy.psychic.runtime.*;
 import com.iafenvoy.psychic.runtime.task.SpiritTasks;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.StringUtil;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.AnvilUpdateEvent;
 import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -51,6 +56,26 @@ public final class SpiritEvents {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void awakenInAnvil(AnvilUpdateEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer player)
+                || !PsychicServerConfig.INSTANCE.gameplay.anvilAwakening.getValue()
+                || !event.getOutput().isEmpty() || !event.getRight().is(Items.NETHER_STAR)) return;
+
+        ItemStack output = event.getLeft();
+        if (SpiritService.awaken(player.level(), new SpiritTarget.Carried(output), player, true).getFailure().isPresent())
+            return;
+
+        String name = event.getName();
+        if (name != null && !name.equals(output.getHoverName().getString())) {
+            if (StringUtil.isBlank(name)) output.remove(DataComponents.CUSTOM_NAME);
+            else output.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        }
+        event.setOutput(output);
+        event.setMaterialCost(1);
+        event.setXpCost(1);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void launchTossedSpirit(ItemTossEvent event) {
         if (!PsychicServerConfig.INSTANCE.gameplay.launchOnToss.getValue()
                 || !(event.getPlayer() instanceof ServerPlayer player)
@@ -79,7 +104,7 @@ public final class SpiritEvents {
             return false;
         long now = attacker.level().getGameTime();
         Object2LongOpenHashMap<UUID> hits = PLAYER_HITS.computeIfAbsent(attacker, ignored -> new Object2LongOpenHashMap<>());
-        hits.values().removeIf((long time) -> now - time > PLAYER_HIT_WINDOW);
+        hits.values().removeIf(time -> now - time > PLAYER_HIT_WINDOW);
         UUID targetId = target.getUUID();
         boolean previouslyHit = hits.containsKey(targetId);
         long previous = hits.put(targetId, now);

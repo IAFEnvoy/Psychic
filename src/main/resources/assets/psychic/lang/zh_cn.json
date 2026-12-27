@@ -40,6 +40,7 @@
   "config.psychic.server": "万物通灵服务端配置",
   "config.psychic.server.gameplay": "玩法",
   "config.psychic.server.gameplay.launch_on_toss": "丢出通灵物品时起飞",
+  "config.psychic.server.gameplay.anvil_awakening": "允许使用铁砧唤醒物品",
   "config.psychic.server.ai": "AI",
   "config.psychic.server.ai.enabled": "启用 AI",
   "config.psychic.server.ai.endpoint": "Chat Completions 端点",

@@ -23,8 +23,9 @@ them orders through chat.
 
 ### Awaken your first companion
 
-1. Hold a sword in your main hand and run `/psychic awaken`. Awakening requires cheats in single-player or operator
-   permissions on a server. The player who runs the command becomes the companion's owner.
+1. Put one sword in the left anvil slot and a Nether Star in the right slot. Taking the result costs one Nether Star
+   and one experience level and makes you the companion's owner. Anvil awakening is enabled by default and can be
+   turned off by the server. Operators can also hold a sword and run `/psychic awaken`.
 2. Run `/psychic name Blade` to name it. Press **Q** while holding it or send `!Blade hover` to make it hover nearby.
 3. Press **G** to open its companion wheel. To take the sword back in hand, send `!Blade back`, wait for it to land on
    your back, then run `/psychic equip` with an empty main hand.
